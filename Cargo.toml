@@ -4,7 +4,6 @@ version = "7.1.0"
 edition = "2024"
 description = "Lindera tokenizer for SQLite FTS5 extention"
 documentation = "https://docs.rs/lindera-sqlite"
-homepage = "https://github.com/lindera/lindera-sqlite"
 repository = "https://github.com/lindera/lindera-sqlite"
 readme = "README.md"
 keywords = ["morphological", "analysis", "library", "sqlite"]
