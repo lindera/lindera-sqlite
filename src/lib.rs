@@ -62,7 +62,7 @@ mod extension;
 
 use libc::{c_char, c_int, c_uchar, c_void};
 
-use lindera_analysis::tokenizer::{Tokenizer, TokenizerBuilder};
+use lindera::analysis::tokenizer::{Tokenizer, TokenizerBuilder};
 
 pub use crate::common::*;
 

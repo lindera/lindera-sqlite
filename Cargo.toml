@@ -13,25 +13,25 @@ license = "MIT"
 
 [features]
 embed-ipadic = [
-    "lindera-analysis/embed-ipadic",
+    "lindera/embed-ipadic",
 ] # Include Japanese dictionary (IPADIC)
 embed-ipadic-neologd = [
-    "lindera-analysis/embed-ipadic-neologd",
+    "lindera/embed-ipadic-neologd",
 ] # Include Japanese dictionary (IPADIC NEologd)
 embed-unidic = [
-    "lindera-analysis/embed-unidic",
+    "lindera/embed-unidic",
 ] # Include Japanese dictionary (UniDic)
 embed-jumandic = [
-    "lindera-analysis/embed-jumandic",
+    "lindera/embed-jumandic",
 ] # Include Japanese dictionary (JUMAN)
 embed-ko-dic = [
-    "lindera-analysis/embed-ko-dic",
+    "lindera/embed-ko-dic",
 ] # Include Korean dictionary (ko-dic)
 embed-cc-cedict = [
-    "lindera-analysis/embed-cc-cedict",
+    "lindera/embed-cc-cedict",
 ] # Include Chinese dictionary (CC-CEDICT)
 embed-jieba = [
-    "lindera-analysis/embed-jieba",
+    "lindera/embed-jieba",
 ] # Include Chinese dictionary (Jieba)
 embed-cjk = [
     "embed-ipadic",
@@ -43,19 +43,19 @@ embed-cjk = [
 # The token filter `japanese_dependency`, which writes a dependency analysis on each token. FTS5
 # receives only the text and the offsets of a token, so the filter does not change the index.
 dependency = [
-    "lindera-analysis/dependency",
+    "lindera/dependency",
 ] # Include the filter, which reads its model from a file
 embed-dependency-ipadic = [
-    "lindera-analysis/embed-dependency-ipadic",
+    "lindera/embed-dependency-ipadic",
 ] # Include the filter and its model for IPADIC (`embedded://ipadic`)
 embed-dependency-unidic = [
-    "lindera-analysis/embed-dependency-unidic",
+    "lindera/embed-dependency-unidic",
 ] # Include the filter and its model for UniDic (`embedded://unidic`)
 embed-dependency-unidic-cwj = [
-    "lindera-analysis/embed-dependency-unidic-cwj",
+    "lindera/embed-dependency-unidic-cwj",
 ] # Include the filter and its model for UniDic CWJ (`embedded://unidic-cwj`)
 embed-dependency-unidic-csj = [
-    "lindera-analysis/embed-dependency-unidic-csj",
+    "lindera/embed-dependency-unidic-csj",
 ] # Include the filter and its model for UniDic CSJ (`embedded://unidic-csj`)
 extension = []
 default = ["extension"] # No directories included
@@ -78,7 +78,7 @@ libc = { version = "0.2.191", default-features = false, features = [] }
 # loadable extension
 libsqlite3-sys = { version = "0.40.0", features = ["loadable_extension"] }
 
-lindera-analysis = "7.1.0"
+lindera = "7.1.0"
 
 [dev-dependencies]
 criterion = "0.8.2"
