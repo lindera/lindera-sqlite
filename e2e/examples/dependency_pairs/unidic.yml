@@ -1,0 +1,50 @@
+# The configuration of `lindera_tokenizer` for the table of the text of the example
+# `dependency_pairs`, with UniDic. It indexes the base forms of the content words, as the field
+# `text` of the example of lindera-tantivy does. The pairs of the example are made of base forms
+# too, from tokens that no character filter has changed. UniDic gives a first level of their own to
+# some words that IPADIC tags under the nouns, the verbs and the adjectives, which are kept too:
+# 代名詞 (名詞,代名詞 in IPADIC), 形状詞 (名詞,形容動詞語幹) and 接尾辞 (名詞,接尾, 形容詞,接尾 and
+# 動詞,接尾), such as 薬 in 市販薬.
+segmenter:
+  mode: "normal"
+  dictionary: "embedded://unidic"
+  keep_whitespace: false
+
+token_filters:
+  - kind: "japanese_base_form"
+  # `japanese_keep_tags` pads each tag to four parts with `*` and compares it with the four
+  # part-of-speech fields of a token exactly, so the tags list every subcategory of the content
+  # words: the 29 that the entries and the unknown words of the source of lindera-unidic 7.1.0
+  # (unidic-mecab 2.1.2) have.
+  - kind: "japanese_keep_tags"
+    args:
+      tags:
+        - "名詞,助動詞語幹"
+        - "名詞,固有名詞,一般"
+        - "名詞,固有名詞,人名,一般"
+        - "名詞,固有名詞,人名,名"
+        - "名詞,固有名詞,人名,姓"
+        - "名詞,固有名詞,地名,一般"
+        - "名詞,固有名詞,地名,国"
+        - "名詞,数詞"
+        - "名詞,普通名詞,サ変可能"
+        - "名詞,普通名詞,サ変形状詞可能"
+        - "名詞,普通名詞,一般"
+        - "名詞,普通名詞,副詞可能"
+        - "名詞,普通名詞,助数詞可能"
+        - "名詞,普通名詞,形状詞可能"
+        - "代名詞"
+        - "形状詞,タリ"
+        - "形状詞,一般"
+        - "形状詞,助動詞語幹"
+        - "動詞,一般"
+        - "動詞,非自立可能"
+        - "形容詞,一般"
+        - "形容詞,非自立可能"
+        - "接尾辞,動詞的"
+        - "接尾辞,名詞的,サ変可能"
+        - "接尾辞,名詞的,一般"
+        - "接尾辞,名詞的,副詞可能"
+        - "接尾辞,名詞的,助数詞"
+        - "接尾辞,形容詞的"
+        - "接尾辞,形状詞的"
