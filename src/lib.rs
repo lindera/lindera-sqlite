@@ -409,13 +409,31 @@ mod tests {
 
     #[cfg(feature = "embed-ipadic")]
     #[test]
-    fn it_removes_brackets_with_the_ipadic_config() {
+    fn it_removes_particles_and_brackets_with_the_ipadic_config() {
         let mut tokenizer = fts5_tokenizer_from("lindera.yml");
 
         // 「 is 記号,括弧開 and 」 is 記号,括弧閉; は, を and と are particles.
         assert_eq!(
             surfaces(&mut tokenizer, "彼は「本を読んだ」と言った。"),
             ["彼", "本", "読ん", "言っ"]
+        );
+        // ので, て, けれど and が are 助詞,接続助詞.
+        assert_eq!(
+            surfaces(
+                &mut tokenizer,
+                "雨なので傘を差して出かけたけれど、すぐ止んだ。"
+            ),
+            ["雨", "傘", "差し", "出かけ", "すぐ", "止ん"]
+        );
+        assert_eq!(
+            surfaces(&mut tokenizer, "ホテルは高いが、朝食は安い。"),
+            ["ホテル", "高い", "朝食", "安い"]
+        );
+        // β, a Greek letter, is 記号,アルファベット and stays; Ｃ is C after the NFKC
+        // normalization, an unknown word.
+        assert_eq!(
+            surfaces(&mut tokenizer, "ビタミンＣとβカロテンを摂る。"),
+            ["ビタミン", "C", "β", "カロテン", "摂る"]
         );
     }
 
