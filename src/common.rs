@@ -38,8 +38,9 @@ pub const SQLITE_MISUSE: c_int = 21;
 ///
 /// # Memory Management
 ///
-/// Instances are heap-allocated in [`fts5_create_lindera_tokenizer`](crate::extension::fts5_create_lindera_tokenizer)
-/// and deallocated in [`fts5_delete_lindera_tokenizer`](crate::extension::fts5_delete_lindera_tokenizer).
+/// Instances are heap-allocated in `fts5_create_lindera_tokenizer` and deallocated in
+/// `fts5_delete_lindera_tokenizer`, the functions that the extension registers with FTS5 to create
+/// and to delete a tokenizer.
 pub struct Fts5Tokenizer {
     /// The underlying Lindera tokenizer instance.
     pub tokenizer: Tokenizer,

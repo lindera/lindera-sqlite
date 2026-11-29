@@ -127,3 +127,19 @@ Run the unit tests, and load the built extension into SQLite to index and search
 % make test
 % make e2e
 ```
+
+The tests of the UniDic and JUMAN configurations and of the dependency filter are behind the features they need. Run them, with the test of the IPADIC configuration, with:
+
+```sh
+% make test-features
+```
+
+## Lint
+
+Run clippy on all targets, with the features of `make test` and then with those of `make test-features`, and check the documentation with rustdoc, all with warnings as errors, as CI does:
+
+```sh
+% make lint
+% make lint-features
+% make check-docs
+```

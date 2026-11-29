@@ -214,11 +214,12 @@ impl<'api> PreparedStatement<'api> {
 
 impl Drop for PreparedStatement<'_> {
     fn drop(&mut self) {
-        if !self.finalized && !self.stmt.is_null() {
-            if let Some(finalize) = self.api.raw.finalize {
-                unsafe {
-                    finalize(self.stmt);
-                }
+        if !self.finalized
+            && !self.stmt.is_null()
+            && let Some(finalize) = self.api.raw.finalize
+        {
+            unsafe {
+                finalize(self.stmt);
             }
         }
     }

@@ -303,7 +303,7 @@ mod tests {
 
         tokens.push((token, start, end));
 
-        return SQLITE_OK;
+        SQLITE_OK
     }
 
     /// Returns the tokens of `input` as FTS5 receives them: the surface and the byte offsets of

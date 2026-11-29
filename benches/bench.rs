@@ -13,7 +13,7 @@ extern "C" fn noop_callback(
     _start: c_int,
     _end: c_int,
 ) -> c_int {
-    return SQLITE_OK;
+    SQLITE_OK
 }
 
 #[inline(always)]
@@ -40,19 +40,19 @@ fn fts5_benchmark(c: &mut Criterion) {
     let cjk_60kb = "你好".repeat(10 * 1024);
 
     c.bench_function("tokenize latin lowercase 60kb", |b| {
-        return b.iter(|| tokenize(&mut tokenizer, black_box(&latin_lower_60kb)));
+        b.iter(|| tokenize(&mut tokenizer, black_box(&latin_lower_60kb)))
     });
 
     c.bench_function("tokenize latin uppercase 60kb", |b| {
-        return b.iter(|| tokenize(&mut tokenizer, black_box(&latin_upper_60kb)));
+        b.iter(|| tokenize(&mut tokenizer, black_box(&latin_upper_60kb)))
     });
 
     c.bench_function("tokenize diacritics 60kb", |b| {
-        return b.iter(|| tokenize(&mut tokenizer, black_box(&diacritics_60kb)));
+        b.iter(|| tokenize(&mut tokenizer, black_box(&diacritics_60kb)))
     });
 
     c.bench_function("tokenize cjk 60kb", |b| {
-        return b.iter(|| tokenize(&mut tokenizer, black_box(&cjk_60kb)));
+        b.iter(|| tokenize(&mut tokenizer, black_box(&cjk_60kb)))
     });
 }
 
