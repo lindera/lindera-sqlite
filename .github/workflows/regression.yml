@@ -112,3 +112,34 @@ jobs:
 
       - name: Run test
         run: cargo test --target "${{ matrix.platform.target }}" --features=embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
+
+  # clippy on all targets, with the features of each of the two jobs of tests above, and rustdoc,
+  # all with warnings as errors. What they check does not depend on the platform, so one platform
+  # is enough. The targets of the Makefile hold the commands, so that they run the same locally.
+  lint:
+    name: Lint
+    needs: [format]
+    strategy:
+      matrix:
+        platform:
+          - runner: ubuntu-latest
+        toolchain: [stable]
+    runs-on: ${{ matrix.platform.runner }}
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: ${{ matrix.toolchain }}
+          components: clippy
+
+      - name: Run clippy
+        run: make lint
+
+      - name: Run clippy with the features of the tests of the configurations
+        run: make lint-features
+
+      - name: Check documentation
+        run: make check-docs
