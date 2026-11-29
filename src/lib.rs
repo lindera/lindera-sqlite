@@ -6,7 +6,7 @@
 //! ## Features
 //!
 //! - **CJK Language Support**: Tokenizes Chinese, Japanese, and Korean text using Lindera
-//! - **Multiple Dictionaries**: Supports various embedded dictionaries (IPADIC, UniDic, ko-dic, CC-CEDICT, Jieba)
+//! - **Multiple Dictionaries**: Supports various embedded dictionaries (IPADIC, UniDic, JUMAN, ko-dic, CC-CEDICT, Jieba)
 //! - **Configurable**: Uses YAML configuration for character filters and token filters
 //! - **SQLite Integration**: Seamlessly integrates with SQLite's FTS5 full-text search
 //!
@@ -306,25 +306,70 @@ mod tests {
         return SQLITE_OK;
     }
 
-    #[test]
-    fn it_emits_segments() {
-        let input = "Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。";
+    /// Returns the tokens of `input` as FTS5 receives them: the surface and the byte offsets of
+    /// each, in the order of the calls of the token callback.
+    fn emit(tokenizer: &mut Fts5Tokenizer, input: &str) -> Vec<(String, c_int, c_int)> {
         let mut tokens: Vec<(String, c_int, c_int)> = vec![];
-
-        let mut tokenizer = Fts5Tokenizer {
-            tokenizer: load_tokenizer().unwrap(),
-        };
         lindera_fts5_tokenize_internal(
-            &mut tokenizer,
+            tokenizer,
             &mut tokens as *mut _ as *mut c_void,
             input.as_bytes().as_ptr() as *const c_char,
             input.len() as i32,
             token_callback,
         )
         .expect("tokenize internal should not fail");
+        tokens
+    }
+
+    /// Returns the surfaces of the tokens [`emit`] returns.
+    #[cfg(any(
+        feature = "embed-ipadic",
+        feature = "embed-unidic",
+        feature = "embed-jumandic"
+    ))]
+    fn surfaces(tokenizer: &mut Fts5Tokenizer, input: &str) -> Vec<String> {
+        emit(tokenizer, input)
+            .into_iter()
+            .map(|(surface, _, _)| surface)
+            .collect()
+    }
+
+    /// Returns the path of a configuration in `resources/`.
+    #[cfg(any(
+        feature = "embed-ipadic",
+        feature = "embed-unidic",
+        feature = "embed-jumandic"
+    ))]
+    fn config_path(name: &str) -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join(name)
+    }
+
+    /// Builds a tokenizer from a configuration in `resources/`, rather than from the file
+    /// `LINDERA_CONFIG_FILE` names, so that each test reads the configuration it checks.
+    #[cfg(any(
+        feature = "embed-ipadic",
+        feature = "embed-unidic",
+        feature = "embed-jumandic"
+    ))]
+    fn fts5_tokenizer_from(name: &str) -> Fts5Tokenizer {
+        let tokenizer = TokenizerBuilder::from_file(&config_path(name))
+            .and_then(|builder| builder.build())
+            .unwrap_or_else(|e| panic!("{name} should build a tokenizer: {e}"));
+        Fts5Tokenizer { tokenizer }
+    }
+
+    #[test]
+    fn it_emits_segments() {
+        let input = "Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。";
+
+        let mut tokenizer = Fts5Tokenizer {
+            tokenizer: load_tokenizer().unwrap(),
+        };
 
         assert_eq!(
-            tokens,
+            emit(&mut tokenizer, input),
             [
                 ("Lindera", 0, 21),
                 ("形態素", 24, 33),
@@ -360,5 +405,114 @@ mod tests {
         );
 
         assert_eq!(tokens, []);
+    }
+
+    #[cfg(feature = "embed-ipadic")]
+    #[test]
+    fn it_removes_brackets_with_the_ipadic_config() {
+        let mut tokenizer = fts5_tokenizer_from("lindera.yml");
+
+        // 「 is 記号,括弧開 and 」 is 記号,括弧閉; は, を and と are particles.
+        assert_eq!(
+            surfaces(&mut tokenizer, "彼は「本を読んだ」と言った。"),
+            ["彼", "本", "読ん", "言っ"]
+        );
+    }
+
+    #[cfg(feature = "embed-unidic")]
+    #[test]
+    fn it_removes_particles_auxiliary_verbs_and_punctuation_with_the_unidic_config() {
+        let mut tokenizer = fts5_tokenizer_from("lindera-unidic.yml");
+
+        // は and も are 助詞,係助詞; です is 助動詞; 。 is 補助記号,句点.
+        assert_eq!(
+            surfaces(
+                &mut tokenizer,
+                "Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。"
+            ),
+            [
+                "Lindera",
+                "形態",
+                "素",
+                "解析",
+                "エンジン",
+                "ユーザ",
+                "辞書",
+                "利用",
+                "可能"
+            ]
+        );
+        // The brackets are 補助記号,括弧開 and 補助記号,括弧閉.
+        assert_eq!(
+            surfaces(&mut tokenizer, "彼は「本を読んだ」と言った。"),
+            ["彼", "本", "読ん", "言っ"]
+        );
+        // The letters, which UniDic gives one by one, are 記号,文字 and stay; ― is 補助記号,一般.
+        assert_eq!(
+            surfaces(&mut tokenizer, "ＣＤ―ＲＯＭを１２３枚買った"),
+            ["C", "D", "R", "O", "M", "1", "2", "3", "枚", "買っ"]
+        );
+    }
+
+    #[cfg(feature = "embed-jumandic")]
+    #[test]
+    fn it_removes_particles_conjunctions_and_symbols_with_the_jumandic_config() {
+        let mut tokenizer = fts5_tokenizer_from("lindera-jumandic.yml");
+
+        // しかし is 接続詞; 、, 「, 」 and 。 are 特殊; は and の are particles. です is 判定詞,
+        // which conjugates and is not among the stop tags.
+        assert_eq!(
+            surfaces(&mut tokenizer, "しかし、「東京」は日本の首都です。"),
+            ["東京", "日本", "首都", "です"]
+        );
+        // ※ is 特殊,記号; を is 助詞,格助詞 and ね 助詞,終助詞.
+        assert_eq!(surfaces(&mut tokenizer, "※本を読むね。"), ["本", "読む"]);
+    }
+
+    #[cfg(all(feature = "embed-ipadic", feature = "embed-dependency-ipadic"))]
+    #[test]
+    fn it_emits_the_same_tokens_with_the_dependency_filter() {
+        // `TokenizerBuilder` cannot put a token filter first, where `japanese_dependency` has to
+        // be, so the filter is inserted into the text of the IPADIC configuration.
+        // A checkout on Windows may have CRLF line endings.
+        let config = std::fs::read_to_string(config_path("lindera.yml"))
+            .expect("lindera.yml should read")
+            .replace("\r\n", "\n");
+        let marker = "\ntoken_filters:\n";
+        assert_eq!(config.matches(marker).count(), 1);
+        let config = config.replacen(
+            marker,
+            "\ntoken_filters:\n  - kind: \"japanese_dependency\"\n    args:\n      model: \"embedded://ipadic\"\n",
+            1,
+        );
+        let path = std::env::temp_dir().join(format!(
+            "lindera-sqlite-dependency-{}.yml",
+            std::process::id()
+        ));
+        std::fs::write(&path, config).expect("the configuration should be written");
+        let built = TokenizerBuilder::from_file(&path).and_then(|builder| builder.build());
+        std::fs::remove_file(&path).expect("the configuration should be removed");
+        let tokenizer = built.expect("a build with the filter should load the configuration");
+
+        // The filter ran: it wrote a dependency on every token.
+        let text = "彼は「本を読んだ」と言った。";
+        let tokens = tokenizer.tokenize(text).expect("the text should tokenize");
+        assert!(!tokens.is_empty());
+        assert!(tokens.iter().all(|token| token.dependency().is_some()));
+
+        // And FTS5 receives the same tokens as without it.
+        let mut with_filter = Fts5Tokenizer { tokenizer };
+        let mut without_filter = fts5_tokenizer_from("lindera.yml");
+        for text in [
+            "Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。",
+            "彼は「本を読んだ」と言った。",
+            "ＣＤ―ＲＯＭを１２３枚買った",
+        ] {
+            assert_eq!(
+                emit(&mut with_filter, text),
+                emit(&mut without_filter, text),
+                "{text}"
+            );
+        }
     }
 }

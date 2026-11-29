@@ -9,7 +9,7 @@ When used as a custom FTS5 tokenizer this enables application to support Chinese
 Every [release](https://github.com/lindera/lindera-sqlite/releases) publishes a per-platform, per-dictionary archive containing the shared library and a `lindera.yml` matching the dictionary that archive embedded. Unpack it and point `LINDERA_CONFIG_FILE` at that file:
 
 ```sh
-% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.0.0.zip
+% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.1.0.zip
 % export LINDERA_CONFIG_FILE=./lindera.yml
 ```
 
@@ -28,6 +28,7 @@ Each `embed-*` feature embeds a different set of dictionaries into the built ext
 | `embed-ipadic` | Japanese (IPADIC) |
 | `embed-ipadic-neologd` | Japanese (IPADIC NEologd) |
 | `embed-unidic` | Japanese (UniDic) |
+| `embed-jumandic` | Japanese (JUMAN) |
 | `embed-ko-dic` | Korean (ko-dic) |
 | `embed-cc-cedict` | Chinese (CC-CEDICT) |
 | `embed-jieba` | Chinese (Jieba) |
@@ -45,6 +46,7 @@ When building from source, use the config in `resources/` matching the feature y
 | --- | --- |
 | `embed-ipadic`, `embed-cjk` | `resources/lindera.yml` |
 | `embed-unidic` | `resources/lindera-unidic.yml` |
+| `embed-jumandic` | `resources/lindera-jumandic.yml` |
 | `embed-ko-dic` | `resources/lindera-ko-dic.yml` |
 | `embed-cc-cedict` | `resources/lindera-cc-cedict.yml` |
 | `embed-jieba` | `resources/lindera-jieba.yml` |
@@ -82,6 +84,40 @@ sqlite> INSERT INTO example(content) VALUES ("Ｌｉｎｄｅｒａは形態素�
 ```sql
 sqlite> SELECT * FROM example WHERE content MATCH "Lindera" ORDER BY bm25(example) LIMIT 10;
 ```
+
+## Rebuild an index made with an earlier release
+
+Release 7.1.0 changes which tokens two configurations remove: `resources/lindera.yml` (IPADIC, also in the CJK archives) removes opening brackets, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A query is tokenized with the new configuration, so a phrase query no longer matches text indexed with the earlier one. Rebuild such a table once, with the `rebuild` command of FTS5:
+
+```sql
+sqlite> INSERT INTO example(example) VALUES('rebuild');
+```
+
+## Use the dependency filter
+
+Lindera has a token filter, `japanese_dependency`, that groups the tokens of a sentence into bunsetsu and writes on each token the bunsetsu it depends on. A build has it with one of these features:
+
+| Feature | Model |
+| --- | --- |
+| `dependency` | A model file, named by its path |
+| `embed-dependency-ipadic` | Embedded, for IPADIC: `embedded://ipadic` |
+| `embed-dependency-unidic` | Embedded, for UniDic: `embedded://unidic` |
+| `embed-dependency-unidic-cwj` | Embedded, for UniDic CWJ: `embedded://unidic-cwj` |
+| `embed-dependency-unidic-csj` | Embedded, for UniDic CSJ: `embedded://unidic-csj` |
+
+No model is published for the JUMAN dictionary. The filter has to come first among the token filters of the configuration:
+
+```yaml
+token_filters:
+  - kind: "japanese_dependency"
+    args:
+      model: "embedded://ipadic"
+  # The other token filters follow.
+```
+
+A path to a model file that is not absolute is read from the working directory of the process that loads the extension. A build without one of the features fails to load a configuration that names the filter.
+
+The filter adds, removes and rewrites no token, and FTS5 receives only the text and the offsets of each token, so the index and the results of a query are the same as without the filter. Indexing takes longer: Lindera measured about 5.2 µs more per token. See [the documentation of the filter](https://lindera.github.io/lindera/lindera-dependency/token_filter.html).
 
 ## Test
 

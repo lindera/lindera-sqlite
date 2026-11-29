@@ -84,3 +84,31 @@ jobs:
           LINDERA_CONFIG_FILE: "${{ github.workspace }}/resources/lindera.yml"
           LINDERA_SQLITE_LIB_DIR: "${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
         run: cargo test --manifest-path e2e/Cargo.toml
+
+  # The tests of the configurations of the other dictionaries, and of the dependency filter, are
+  # behind the features they need. What they check does not depend on the platform, and the job
+  # above checks the extension itself on every platform, so one platform is enough.
+  test-features:
+    name: Test features
+    needs: [format]
+    strategy:
+      matrix:
+        platform:
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+        toolchain: [stable]
+    runs-on: ${{ matrix.platform.runner }}
+    env:
+      LINDERA_CONFIG_FILE: "./resources/lindera.yml"
+    steps:
+      - name: Run checkout
+        uses: actions/checkout@v7
+
+      - name: Install toolchain
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: ${{ matrix.toolchain }}
+          target: ${{ matrix.platform.target }}
+
+      - name: Run test
+        run: cargo test --target "${{ matrix.platform.target }}" --features=embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic

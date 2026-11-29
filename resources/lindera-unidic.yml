@@ -16,15 +16,28 @@ character_filters:
       normalize_kana: true
 
 token_filters:
-  # Only the TOP-LEVEL tags, unlike the IPADIC config's deeper list. IPADIC and UniDic agree on
-  # these three but subdivide them differently below that level, so a deeper list written for one
-  # silently matches nothing in the other.
+  # `japanese_stop_tags` pads each tag to four parts with `*` and compares it with the four
+  # part-of-speech fields of a token exactly, so a tag names a subcategory, not a prefix: `助詞`
+  # alone would match only `助詞,*,*,*`, which no UniDic entry has. Punctuation and brackets are
+  # 補助記号 in UniDic; 記号 stays, since `記号,一般` holds single kana and kanji, and `記号,文字`
+  # letters.
   - kind: "japanese_stop_tags"
     args:
       tags:
-        - "助詞"
+        - "助詞,格助詞"
+        - "助詞,係助詞"
+        - "助詞,副助詞"
+        - "助詞,接続助詞"
+        - "助詞,終助詞"
+        - "助詞,準体助詞"
         - "助動詞"
-        - "記号"
+        - "補助記号,句点"
+        - "補助記号,読点"
+        - "補助記号,括弧開"
+        - "補助記号,括弧閉"
+        - "補助記号,一般"
+        - "補助記号,ＡＡ,一般"
+        - "補助記号,ＡＡ,顔文字"
   - kind: "japanese_katakana_stem"
     args:
       min: 3
