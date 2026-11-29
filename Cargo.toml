@@ -1,6 +1,6 @@
 [package]
 name = "lindera-sqlite"
-version = "7.0.0"
+version = "7.1.0"
 edition = "2024"
 description = "Lindera tokenizer for SQLite FTS5 extention"
 documentation = "https://docs.rs/lindera-sqlite"
@@ -21,6 +21,9 @@ embed-ipadic-neologd = [
 embed-unidic = [
     "lindera-analysis/embed-unidic",
 ] # Include Japanese dictionary (UniDic)
+embed-jumandic = [
+    "lindera-analysis/embed-jumandic",
+] # Include Japanese dictionary (JUMAN)
 embed-ko-dic = [
     "lindera-analysis/embed-ko-dic",
 ] # Include Korean dictionary (ko-dic)
@@ -34,8 +37,26 @@ embed-cjk = [
     "embed-ipadic",
     "embed-ko-dic",
     "embed-jieba",
-] # Include CJK dictionaries (IPADIC, ko-dic, Jieba). Mirrors lindera 7.0.0's
+] # Include CJK dictionaries (IPADIC, ko-dic, Jieba). Mirrors lindera 7.1.0's
 # `embed-cjk`; re-check this composition when bumping the lindera dependency.
+
+# The token filter `japanese_dependency`, which writes a dependency analysis on each token. FTS5
+# receives only the text and the offsets of a token, so the filter does not change the index.
+dependency = [
+    "lindera-analysis/dependency",
+] # Include the filter, which reads its model from a file
+embed-dependency-ipadic = [
+    "lindera-analysis/embed-dependency-ipadic",
+] # Include the filter and its model for IPADIC (`embedded://ipadic`)
+embed-dependency-unidic = [
+    "lindera-analysis/embed-dependency-unidic",
+] # Include the filter and its model for UniDic (`embedded://unidic`)
+embed-dependency-unidic-cwj = [
+    "lindera-analysis/embed-dependency-unidic-cwj",
+] # Include the filter and its model for UniDic CWJ (`embedded://unidic-cwj`)
+embed-dependency-unidic-csj = [
+    "lindera-analysis/embed-dependency-unidic-csj",
+] # Include the filter and its model for UniDic CSJ (`embedded://unidic-csj`)
 extension = []
 default = ["extension"] # No directories included
 
@@ -57,7 +78,7 @@ libc = { version = "0.2.191", default-features = false, features = [] }
 # loadable extension
 libsqlite3-sys = { version = "0.40.0", features = ["loadable_extension"] }
 
-lindera-analysis = "7.0.0"
+lindera-analysis = "7.1.0"
 
 [dev-dependencies]
 criterion = "0.8.2"

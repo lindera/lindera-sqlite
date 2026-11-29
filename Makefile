@@ -22,6 +22,9 @@ build: ## Build the project
 test: ## Run tests
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --features=embed-cjk
 
+test-features: ## Run the tests of the IPADIC, UniDic and JUMAN configurations and the dependency filter
+	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --features=embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
+
 # Without this, make takes the directory of the same name for an up-to-date target.
 .PHONY: e2e
 e2e: ## Load the extension into SQLite and test it
