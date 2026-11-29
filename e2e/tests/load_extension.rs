@@ -6,37 +6,7 @@
 //! - `LINDERA_CONFIG_FILE`: the Lindera configuration, as an absolute path, since the tests run in
 //!   the directory of this package
 
-use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
-use std::env::var_os;
-use std::path::PathBuf;
-
-use rusqlite::Connection;
-
-/// Returns the path of the built extension on this platform.
-fn extension_path() -> PathBuf {
-    let dir = var_os("LINDERA_SQLITE_LIB_DIR")
-        .expect("LINDERA_SQLITE_LIB_DIR should name the directory of the built extension");
-    PathBuf::from(dir).join(format!("{DLL_PREFIX}lindera_sqlite{DLL_SUFFIX}"))
-}
-
-/// Opens a database in memory with the extension loaded.
-fn open_with_extension() -> Connection {
-    let connection = Connection::open_in_memory().expect("SQLite should open a database");
-    // SAFETY: The extension is the one built from this repository, and no SQL runs before it is
-    // loaded.
-    unsafe {
-        connection
-            .load_extension_enable()
-            .expect("SQLite should allow loading extensions");
-        connection
-            .load_extension(extension_path(), Some("lindera_fts5_tokenizer_init"))
-            .expect("SQLite should load the extension");
-    }
-    connection
-        .load_extension_disable()
-        .expect("SQLite should disallow loading extensions again");
-    connection
-}
+use lindera_sqlite_e2e::open_with_extension;
 
 #[test]
 fn it_indexes_and_finds_japanese_text() {

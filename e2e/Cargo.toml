@@ -2,11 +2,43 @@
 name = "lindera-sqlite-e2e"
 version = "0.0.0"
 edition = "2024"
-description = "Loads the lindera-sqlite extension into SQLite"
+description = "Loads the lindera-sqlite extension into SQLite, in tests and examples"
 license = "MIT"
 publish = false
 
 # This is a package of its own, and not a test of lindera-sqlite: Cargo would unify the features of
 # libsqlite3-sys, and rusqlite does not compile with the `loadable_extension` of lindera-sqlite.
-[dev-dependencies]
+[dependencies]
 rusqlite = { version = "0.43.0", features = ["bundled", "load_extension"] }
+
+# The Lindera that the example `dependency_pairs` calls itself, to make the dependency pairs. Only
+# the example uses it, so it is a dev-dependency, which the tests build too, with no dictionary
+# unless a feature below adds one. The extension embeds a Lindera of its own, chosen by the
+# features of lindera-sqlite.
+[dev-dependencies]
+lindera = "7.1.0"
+
+# The features of the Lindera of the example, which the extension does not see. The example needs
+# `dependency`, and the dictionary and the model it runs with.
+[features]
+dependency = ["lindera/dependency"] # The token filter `japanese_dependency`
+embed-ipadic = [
+    "dependency",
+    "lindera/embed-ipadic",
+] # Include Japanese dictionary (IPADIC)
+embed-unidic = [
+    "dependency",
+    "lindera/embed-unidic",
+] # Include Japanese dictionary (UniDic)
+embed-dependency-ipadic = [
+    "dependency",
+    "lindera/embed-dependency-ipadic",
+] # Include the model of the filter for IPADIC
+embed-dependency-unidic = [
+    "dependency",
+    "lindera/embed-dependency-unidic",
+] # Include the model of the filter for UniDic
+
+[[example]]
+name = "dependency_pairs"
+required-features = ["dependency"]

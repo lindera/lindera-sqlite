@@ -1,0 +1,56 @@
+# The configuration of `lindera_tokenizer` for the table of the text of the example
+# `dependency_pairs`, with IPADIC. It indexes the base forms of the content words, the nouns, the
+# verbs and the adjectives, as the field `text` of the example of lindera-tantivy does. The pairs
+# of the example are made of base forms too, from tokens that no character filter has changed.
+segmenter:
+  mode: "normal"
+  dictionary: "embedded://ipadic"
+  keep_whitespace: false
+
+token_filters:
+  - kind: "japanese_base_form"
+  # `japanese_keep_tags` pads each tag to four parts with `*` and compares it with the four
+  # part-of-speech fields of a token exactly, so the tags list every subcategory of the content
+  # words: the 38 that the entries and the unknown words of the source of lindera-ipadic 7.1.0
+  # (mecab-ipadic-2.7.0-20250920) have.
+  - kind: "japanese_keep_tags"
+    args:
+      tags:
+        - "名詞,サ変接続"
+        - "名詞,ナイ形容詞語幹"
+        - "名詞,一般"
+        - "名詞,代名詞,一般"
+        - "名詞,代名詞,縮約"
+        - "名詞,副詞可能"
+        - "名詞,動詞非自立的"
+        - "名詞,固有名詞,一般"
+        - "名詞,固有名詞,人名,一般"
+        - "名詞,固有名詞,人名,名"
+        - "名詞,固有名詞,人名,姓"
+        - "名詞,固有名詞,地域,一般"
+        - "名詞,固有名詞,地域,国"
+        - "名詞,固有名詞,組織"
+        - "名詞,引用文字列"
+        - "名詞,形容動詞語幹"
+        - "名詞,接尾,サ変接続"
+        - "名詞,接尾,一般"
+        - "名詞,接尾,人名"
+        - "名詞,接尾,副詞可能"
+        - "名詞,接尾,助動詞語幹"
+        - "名詞,接尾,助数詞"
+        - "名詞,接尾,地域"
+        - "名詞,接尾,形容動詞語幹"
+        - "名詞,接尾,特殊"
+        - "名詞,接続詞的"
+        - "名詞,数"
+        - "名詞,特殊,助動詞語幹"
+        - "名詞,非自立,一般"
+        - "名詞,非自立,副詞可能"
+        - "名詞,非自立,助動詞語幹"
+        - "名詞,非自立,形容動詞語幹"
+        - "動詞,接尾"
+        - "動詞,自立"
+        - "動詞,非自立"
+        - "形容詞,接尾"
+        - "形容詞,自立"
+        - "形容詞,非自立"

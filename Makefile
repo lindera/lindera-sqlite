@@ -10,6 +10,16 @@ HOSTNAME ?= $(shell hostname)
 # filter, which test-features runs and lint-features lints.
 TEST_FEATURES := embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
 
+# The features of the package e2e for the Lindera of its example `dependency_pairs` with IPADIC,
+# which check-dependency-pairs runs it with and lint-e2e lints it with.
+E2E_FEATURES := embed-ipadic,embed-dependency-ipadic
+
+# The dictionary that dependency-pairs runs the example `dependency_pairs` with: ipadic or unidic.
+DICTIONARY ?= ipadic
+
+# The directory of the built extension that check-dependency-pairs runs the example with.
+LINDERA_SQLITE_LIB_DIR ?= $(CURDIR)/target/debug
+
 clean: ## Clean the project
 	cargo clean
 
@@ -22,6 +32,9 @@ lint: ## Run clippy on all targets, with warnings as errors
 
 lint-features: ## Run clippy on all targets with the features of test-features, with warnings as errors
 	cargo clippy --all-targets --features=$(TEST_FEATURES) -- -D warnings
+
+lint-e2e: ## Run clippy on all targets of the package e2e, with its example, with warnings as errors
+	cargo clippy --manifest-path e2e/Cargo.toml --all-targets --features=$(E2E_FEATURES) -- -D warnings
 
 # rustdoc runs twice. The first pass documents the public items only, as docs.rs publishes them,
 # and fails on a public item that links to a private one. The second adds the private items, whose
@@ -45,6 +58,16 @@ test-features: ## Run the tests of the IPADIC, UniDic and JUMAN configurations a
 e2e: ## Load the extension into SQLite and test it
 	cargo build --features=embed-cjk
 	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml
+
+dependency-pairs: ## Build the extension and run the example of search with dependency pairs (DICTIONARY=ipadic or unidic)
+	cargo build --features=embed-$(DICTIONARY)
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --manifest-path e2e/Cargo.toml --example dependency_pairs --features=embed-$(DICTIONARY),embed-dependency-$(DICTIONARY) -- $(DICTIONARY)
+
+# README.md shows the output of the example with IPADIC in the code block between two markers,
+# which awk prints. The extension has to be built with IPADIC already, in LINDERA_SQLITE_LIB_DIR.
+check-dependency-pairs: ## Compare the output of the example of dependency pairs, with IPADIC, with README.md
+	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo run --quiet --manifest-path e2e/Cargo.toml --example dependency_pairs --features=$(E2E_FEATURES) > target/dependency_pairs.txt
+	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' README.md | diff -u - target/dependency_pairs.txt
 
 bench: ## Run benchmarks
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk
