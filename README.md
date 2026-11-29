@@ -87,7 +87,7 @@ sqlite> SELECT * FROM example WHERE content MATCH "Lindera" ORDER BY bm25(exampl
 
 ## Rebuild an index made with an earlier release
 
-Release 7.1.0 changes which tokens two configurations remove: `resources/lindera.yml` (IPADIC, also in the CJK archives) removes opening brackets, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A query is tokenized with the new configuration, so a phrase query no longer matches text indexed with the earlier one. Rebuild such a table once, with the `rebuild` command of FTS5:
+Release 7.1.0 changes which tokens two configurations remove: `resources/lindera.yml` (IPADIC, also in the CJK archives) removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A query is tokenized with the new configuration, so a phrase query no longer matches text indexed with the earlier one. Rebuild such a table once, with the `rebuild` command of FTS5:
 
 ```sql
 sqlite> INSERT INTO example(example) VALUES('rebuild');
