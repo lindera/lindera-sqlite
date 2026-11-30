@@ -14,7 +14,7 @@ token_filters:
   - kind: "japanese_base_form"
   # `japanese_keep_tags` pads each tag to four parts with `*` and compares it with the four
   # part-of-speech fields of a token exactly, so the tags list every subcategory of the content
-  # words: the 29 that the entries and the unknown words of the source of lindera-unidic 7.1.0
+  # words: the 29 that the entries and the unknown words of the source of lindera-unidic 7.2.0
   # (unidic-mecab 2.1.2) have.
   - kind: "japanese_keep_tags"
     args:

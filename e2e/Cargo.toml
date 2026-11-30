@@ -16,7 +16,7 @@ rusqlite = { version = "0.43.0", features = ["bundled", "load_extension"] }
 # unless a feature below adds one. The extension embeds a Lindera of its own, chosen by the
 # features of lindera-sqlite.
 [dev-dependencies]
-lindera = "7.1.0"
+lindera = "7.2.0"
 
 # The features of the Lindera of the example, which the extension does not see. The example needs
 # `dependency`, and the dictionary and the model it runs with.

@@ -9,7 +9,7 @@ When used as a custom FTS5 tokenizer this enables application to support Chinese
 Every [release](https://github.com/lindera/lindera-sqlite/releases) publishes a per-platform, per-dictionary archive containing the shared library and a `lindera.yml` matching the dictionary that archive embedded. Unpack it and point `LINDERA_CONFIG_FILE` at that file:
 
 ```sh
-% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.1.0.zip
+% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.2.0.zip
 % export LINDERA_CONFIG_FILE=./lindera.yml
 ```
 
@@ -87,7 +87,7 @@ sqlite> SELECT * FROM example WHERE content MATCH "Lindera" ORDER BY bm25(exampl
 
 ## Rebuild an index made with an earlier release
 
-Release 7.1.0 changes which tokens two configurations remove: `resources/lindera.yml` (IPADIC, also in the CJK archives) removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A query is tokenized with the new configuration, so a phrase query no longer matches text indexed with the earlier one. Rebuild such a table once, with the `rebuild` command of FTS5:
+Release 7.2.0 changes which tokens two configurations remove: `resources/lindera.yml` (IPADIC, also in the CJK archives) removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A query is tokenized with the new configuration, so a phrase query no longer matches text indexed with the earlier one. Rebuild such a table once, with the `rebuild` command of FTS5:
 
 ```sql
 sqlite> INSERT INTO example(example) VALUES('rebuild');
@@ -146,7 +146,7 @@ WHERE docs MATCH ?1
 ORDER BY with_pairs DESC, docs.rowid
 ```
 
-`bm25()` is lower for a better match, hence the minus. FTS5 analyzes each string of a MATCH with the tokenizer of the table, and a base form alone can be analyzed as another word: 嫌い, the base form of 嫌いだ, gives 嫌う when it stands alone. So `?1` is made of the bunsetsu of the query as they are written, each in double quotes, and not of its words: `"犬が" OR "人を" OR "噛んだ" OR "事件。"`. A bunsetsu of two words, such as 市販薬の, is a phrase: it finds the documents that have the two words next to each other, as 市販の薬 does, whose の the configuration drops. The example adds 。 to a query that does not end with one: Lindera 7.1.0 joins a noun at the end of a text to the bunsetsu before it ([lindera/lindera#1499](https://github.com/lindera/lindera/issues/1499)), so 犬が人を噛んだ事件 has the bunsetsu 噛んだ事件 and no pair with 噛む.
+`bm25()` is lower for a better match, hence the minus. FTS5 analyzes each string of a MATCH with the tokenizer of the table, and a base form alone can be analyzed as another word: 嫌い, the base form of 嫌いだ, gives 嫌う when it stands alone. So `?1` is made of the bunsetsu of the query as they are written, each in double quotes, and not of its words: `"犬が" OR "人を" OR "噛んだ" OR "事件"`. A bunsetsu of two words, such as 市販薬の, is a phrase: it finds the documents that have the two words next to each other, as 市販の薬 does, whose の the configuration drops.
 
 Run it with IPADIC. The target builds the extension with `embed-ipadic`, and the example with the features `embed-ipadic` and `embed-dependency-ipadic` of the package `e2e`:
 
@@ -204,10 +204,10 @@ C4 頭痛は治さずに放置した。薬は嫌いだ。
    B: 治す/に>放置 薬/は>嫌い 頭痛/は>治す
 
 ## Queries
-Q1 犬が人を噛んだ事件。
-   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件。  事件。→(root)
+Q1 犬が人を噛んだ事件
+   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件  事件→(root)
    words: 犬 人 噛む 事件
-   match: "犬が" OR "人を" OR "噛んだ" OR "事件。"
+   match: "犬が" OR "人を" OR "噛んだ" OR "事件"
    A: 人>噛む 噛む>事件 犬>噛む
    B: 人/を>噛む 犬/が>噛む
    by the words    with the pairs
@@ -215,20 +215,20 @@ Q1 犬が人を噛んだ事件。
    2. A4  2.19    2. A1  4.09  犬>噛む 犬/が>噛む
    3. A1  1.09    3. A4  3.19  犬>噛む
    4. A2  0.95    4. A2  1.95  犬>噛む
-Q2 駅に近い安いホテル。
-   bunsetsu: 駅に→近い  近い→ホテル。  安い→ホテル。  ホテル。→(root)
+Q2 駅に近い安いホテル
+   bunsetsu: 駅に→近い  近い→ホテル  安い→ホテル  ホテル→(root)
    words: 駅 近い 安い ホテル
-   match: "駅に" OR "近い" OR "安い" OR "ホテル。"
+   match: "駅に" OR "近い" OR "安い" OR "ホテル"
    A: 安い>ホテル 近い>ホテル 駅>近い
    B: 駅/に>近い
    by the words    with the pairs
    1. B1  3.32    1. B1  4.32  安い>ホテル
    2. B2  2.89    2. B2  2.89
    3. B3  2.04    3. B3  2.04
-Q3 頭痛を治す薬。
-   bunsetsu: 頭痛を→治す  治す→薬。  薬。→(root)
+Q3 頭痛を治す薬
+   bunsetsu: 頭痛を→治す  治す→薬  薬→(root)
    words: 頭痛 治す 薬
-   match: "頭痛を" OR "治す" OR "薬。"
+   match: "頭痛を" OR "治す" OR "薬"
    A: 治す>薬 頭痛>治す
    B: 頭痛/を>治す
    by the words    with the pairs
@@ -256,7 +256,7 @@ The limits, as the output shows them:
 - Coordination is not either: in 安い居酒屋とホテル, 安い depends on 居酒屋 only (B2).
 - A relation of two steps is not a pair: 駅の近くに多い gives `駅>近く` and `近く>多い` (B1), and no pair of 駅 and 多い.
 - Paraphrases do not match: 通行人 in A1 is not 人 in Q1.
-- The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.47% to 86.19% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.1.0/docs/src/lindera-dependency/parsing.md#accuracy)).
+- The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
 
 How the extension itself could index the pairs, without a table that the caller fills, is the subject of [Issue #49](https://github.com/lindera/lindera-sqlite/issues/49).
 
@@ -275,10 +275,10 @@ The part of the output on the queries:
 
 ```text
 ## Queries
-Q1 犬が人を噛んだ事件。
-   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件。  事件。→(root)
+Q1 犬が人を噛んだ事件
+   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件  事件→(root)
    words: 犬 人 噛む 事件
-   match: "犬が" OR "人を" OR "噛んだ" OR "事件。"
+   match: "犬が" OR "人を" OR "噛んだ" OR "事件"
    A: 人>噛む 噛む>事件 犬>噛む
    B: 人/を>噛む 犬/が>噛む
    by the words    with the pairs
@@ -286,20 +286,20 @@ Q1 犬が人を噛んだ事件。
    2. A4  2.03    2. A3  4.03  人>噛む 犬>噛む
    3. A1  1.88    3. A4  3.03  犬>噛む
    4. A2  1.01    4. A2  2.01  犬>噛む
-Q2 駅に近い安いホテル。
-   bunsetsu: 駅に→近い  近い→安い  安い→ホテル。  ホテル。→(root)
+Q2 駅に近い安いホテル
+   bunsetsu: 駅に→近い  近い→安い  安い→ホテル  ホテル→(root)
    words: 駅 近い 安い ホテル
-   match: "駅に" OR "近い" OR "安い" OR "ホテル。"
+   match: "駅に" OR "近い" OR "安い" OR "ホテル"
    A: 安い>ホテル 近い>安い 駅>近い
    B: 駅/に>近い
    by the words    with the pairs
    1. B1  3.30    1. B1  4.30  安い>ホテル
    2. B2  2.87    2. B2  2.87
    3. B3  2.03    3. B3  2.03
-Q3 頭痛を治す薬。
-   bunsetsu: 頭痛を→治す  治す→薬。  薬。→(root)
+Q3 頭痛を治す薬
+   bunsetsu: 頭痛を→治す  治す→薬  薬→(root)
    words: 頭痛 治す 薬
-   match: "頭痛を" OR "治す" OR "薬。"
+   match: "頭痛を" OR "治す" OR "薬"
    A: 治す>薬 頭痛>治す
    B: 頭痛/を>治す
    by the words    with the pairs
@@ -315,7 +315,7 @@ How it differs from IPADIC:
 - By the words, A3 and A4 have the same score in Q1, and are in the order they were added: the statement orders the documents of the same score by `docs.rowid`.
 - In Q2, 近い depends on 安い rather than on ホテル, so the query has `近い>安い` in place of `近い>ホテル`. B1 still gets `安い>ホテル` only.
 
-Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.88% to 85.93% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.1.0/docs/src/lindera-dependency/parsing.md#with-unidic)).
+Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#with-unidic)).
 
 ## Test
 
