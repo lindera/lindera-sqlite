@@ -30,9 +30,7 @@ fn tokenize(tokenizer: &mut Fts5Tokenizer, input: &str) {
 
 fn fts5_benchmark(c: &mut Criterion) {
     // Initialize tokenizer once before benchmarking
-    let mut tokenizer = Fts5Tokenizer {
-        tokenizer: load_tokenizer().expect("Failed to load tokenizer"),
-    };
+    let mut tokenizer = Fts5Tokenizer::new(load_tokenizer().expect("Failed to load tokenizer"));
 
     let latin_lower_60kb = "hello ".repeat(10 * 1024);
     let latin_upper_60kb = "HELLO ".repeat(10 * 1024);

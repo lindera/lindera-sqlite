@@ -382,7 +382,7 @@ The limits, as the output shows them:
 - Other words of the same meaning do not match: 近く in B4 is not 近い, and 効く in C6 is not 治す. Only OR finds them.
 - The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
 
-How the extension itself could index the pairs, without a table that the caller fills, is the subject of [Issue #49](https://github.com/lindera/lindera-sqlite/issues/49).
+The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](#index-dependency-pairs).
 
 ### With UniDic
 
@@ -406,6 +406,129 @@ The configuration for UniDic, [`unidic.yml`](e2e/examples/dependency_pairs/unidi
 
 Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#with-unidic)).
 
+## Index dependency pairs
+
+The example above makes the pairs itself, and keeps them in a plain table. The extension can also index them, in a table of FTS5 for each form of the pairs, next to a table of the words of the same text, as a schema of Tantivy gives each field an analyzer. Two arguments of `tokenize`, after the name of the tokenizer, make that possible:
+
+| Argument | What it does |
+| --- | --- |
+| `config <path>` | The configuration file of the table, read from the working directory of the process when the path is relative. Without it, the file that `LINDERA_CONFIG_FILE` names |
+| `query any` | A string of a query finds the documents with any of its tokens, in place of the phrase of them: its tokens go to one position, as synonyms of one another |
+
+The value of `tokenize` is kept in the schema of the database, so a table is analyzed with the same configuration whenever it is opened, and a relative path has to hold from the working directory of every process that opens it. A wrong argument, or a configuration that does not load, fails `CREATE VIRTUAL TABLE` with `error in tokenizer constructor`: the cause goes to the standard error of the process.
+
+Two configurations make the pairs with IPADIC: [`resources/lindera-dependency-pairs.yml`](resources/lindera-dependency-pairs.yml), whose pairs are of the form `頭痛>治す`, and [`resources/lindera-dependency-pairs-particle.yml`](resources/lindera-dependency-pairs-particle.yml), whose pairs are of the form `頭痛/を>治す`. Each puts the token filter `japanese_dependency_pair` after `japanese_dependency`, so the extension has to be built with the dependency filter and its model for IPADIC. The archives of the releases are built without them.
+
+```sh
+% cargo build --features=embed-ipadic,embed-dependency-ipadic
+```
+
+A table `docs` holds the text, and three tables of FTS5 index it (`content = 'docs'`), each with a configuration of its own; triggers keep them in step with `docs`. The relative paths hold from the root of this repository:
+
+<!-- the statements of dependency_pair_indexes -->
+
+```sql
+CREATE TABLE docs (id INTEGER PRIMARY KEY, name TEXT, text TEXT);
+CREATE VIRTUAL TABLE docs_words USING fts5(text, content = 'docs', content_rowid = 'id',
+    tokenize = "lindera_tokenizer config 'resources/lindera.yml' query any");
+CREATE VIRTUAL TABLE docs_pairs USING fts5(text, content = 'docs', content_rowid = 'id',
+    tokenize = "lindera_tokenizer config 'resources/lindera-dependency-pairs.yml' query any");
+CREATE VIRTUAL TABLE docs_particles USING fts5(text, content = 'docs', content_rowid = 'id',
+    tokenize = "lindera_tokenizer config 'resources/lindera-dependency-pairs-particle.yml' query any");
+CREATE TRIGGER docs_insert AFTER INSERT ON docs BEGIN
+    INSERT INTO docs_words (rowid, text) VALUES (new.id, new.text);
+    INSERT INTO docs_pairs (rowid, text) VALUES (new.id, new.text);
+    INSERT INTO docs_particles (rowid, text) VALUES (new.id, new.text);
+END;
+CREATE TRIGGER docs_delete AFTER DELETE ON docs BEGIN
+    INSERT INTO docs_words (docs_words, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO docs_pairs (docs_pairs, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO docs_particles (docs_particles, rowid, text) VALUES ('delete', old.id, old.text);
+END;
+CREATE TRIGGER docs_update AFTER UPDATE ON docs BEGIN
+    INSERT INTO docs_words (docs_words, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO docs_pairs (docs_pairs, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO docs_particles (docs_particles, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO docs_words (rowid, text) VALUES (new.id, new.text);
+    INSERT INTO docs_pairs (rowid, text) VALUES (new.id, new.text);
+    INSERT INTO docs_particles (rowid, text) VALUES (new.id, new.text);
+END;
+```
+
+<!-- end of the statements of dependency_pair_indexes -->
+
+A query is a string of FTS5, `?1`: the text of the query whole, in double quotes, such as `"犬が人を噛んだ"`. Each table analyzes it with its own configuration, so the string is the words of the query in `docs_words`, and its pairs in `docs_pairs` and `docs_particles`. With `query any`, each table finds the documents with any of them. One statement adds the scores, the ones of the pairs with the particle twice:
+
+<!-- the query of dependency_pair_indexes -->
+
+```sql
+WITH words AS (
+         SELECT rowid AS id, -bm25(docs_words) AS score FROM docs_words WHERE docs_words MATCH ?1),
+     pairs AS (
+         SELECT rowid AS id, -bm25(docs_pairs) AS score FROM docs_pairs WHERE docs_pairs MATCH ?1),
+     particles AS (
+         SELECT rowid AS id, -bm25(docs_particles) AS score
+         FROM docs_particles WHERE docs_particles MATCH ?1)
+SELECT docs.name,
+       docs.text,
+       words.score AS words,
+       coalesce(pairs.score, 0.0) AS pairs,
+       coalesce(particles.score, 0.0) AS particles,
+       words.score + coalesce(pairs.score, 0.0) + 2.0 * coalesce(particles.score, 0.0) AS total
+FROM words
+JOIN docs ON docs.id = words.id
+LEFT JOIN pairs ON pairs.id = words.id
+LEFT JOIN particles ON particles.id = words.id
+ORDER BY total DESC, docs.id;
+```
+
+<!-- end of the query of dependency_pair_indexes -->
+
+With the documents and the queries of the example, the test `dependency_pair_indexes` runs the statements and the query above, and prints:
+
+<!-- the output of dependency_pair_indexes -->
+
+```text
+Q1 犬が人を噛んだ
+   1.  5.21  A1 犬が人を噛んだ。  (words 0.64, pairs 0.88, particles 1.84)
+   2.  5.21  A2 人を犬が噛んだ。  (words 0.64, pairs 0.88, particles 1.84)
+   3.  3.96  A7 猫が人を噛んだ。  (words 0.57, pairs 0.66, particles 1.36)
+   4.  3.33  A4 犬が噛んだ人が病院に運ばれた。  (words 0.55, pairs 0.50, particles 1.14)
+   5.  1.52  A3 人が犬を噛んだ。  (words 0.64, pairs 0.88, particles 0.00)
+   6.  1.41  A5 人が犬に噛まれた。  (words 0.53, pairs 0.88, particles 0.00)
+   7.  0.96  A6 犬と遊んだ人が猫に噛まれた。  (words 0.47, pairs 0.50, particles 0.00)
+   8.  0.49  A8 犬が吠えた。  (words 0.49, pairs 0.00, particles 0.00)
+Q2 駅に近いホテル
+   1.  6.38  B1 駅に近いホテルに泊まった。  (words 1.27, pairs 1.74, particles 1.69)
+   2.  5.89  B2 そのホテルは駅に近い。  (words 1.27, pairs 1.25, particles 1.69)
+   3.  5.74  B5 駅に近い公園で遊んだ。  (words 1.11, pairs 1.25, particles 1.69)
+   4.  2.30  B3 駅から遠いが海に近いホテルだ。  (words 1.20, pairs 1.10, particles 0.00)
+   5.  1.11  B4 駅の近くのホテルを探した。  (words 1.11, pairs 0.00, particles 0.00)
+   6.  0.90  B6 ホテルの朝食がおいしい。  (words 0.90, pairs 0.00, particles 0.00)
+Q3 頭痛を治す薬
+   1.  6.38  C1 頭痛を治す薬を買った。  (words 1.27, pairs 1.74, particles 1.69)
+   2.  6.03  C3 薬で頭痛を治した。  (words 1.19, pairs 1.46, particles 1.69)
+   3.  5.89  C2 この薬は頭痛を治す。  (words 1.27, pairs 1.25, particles 1.69)
+   4.  2.23  C4 頭痛は治さずに放置した。薬は嫌いだ。  (words 0.98, pairs 1.25, particles 0.00)
+   5.  1.11  C6 頭痛に効く薬を探した。  (words 1.11, pairs 0.00, particles 0.00)
+   6.  0.92  C5 この薬を飲むと頭痛になることがある。  (words 0.92, pairs 0.00, particles 0.00)
+```
+
+<!-- end of the output of dependency_pair_indexes -->
+
+How to read it:
+
+- Each query finds every document with any of its words, and the pairs only reorder them: Q1 finds the 8 documents of group A, and Q2 and Q3 the 6 of their groups.
+- In Q1, A1 and A2 have both pairs with the particle of the query, `犬/が>噛む` and `人/を>噛む`, and come first. A3, where a man bites a dog, has the pairs without the particle, and none with it, and comes fifth.
+- In Q2, B1 has the three pairs of the query. B5, 駅に近い公園で遊んだ, comes third with `駅/に>近い`, above B3, which has every word but none of the pairs with the particle.
+- In Q3, C1, C3 and C2 have `頭痛/を>治す`. C4, which does not cure, has `頭痛>治す` and comes next.
+
+Notes:
+
+- With `query any`, FTS5 takes the tokens of a string as synonyms of one term: for its IDF, it counts the documents with any of them, and a document scores by how many of them it has, whichever they are. An OR of the bunsetsu of the query, as the example above writes it, scores each word with an IDF of its own.
+- The limits of the example hold: the passive (A5 has `犬/に>噛む`), the negation (C4), a pair that raises a document without a word of the query (B5, and A7 above A3), and other words of the same meaning (B4 and C6 have no pair of their queries).
+- The statements and the query give this output with SQLite 3.46.1 and with 3.54.1, the version that rusqlite bundles.
+
 ## Test
 
 Run the unit tests, and load the built extension into SQLite to index and search with it:
@@ -425,6 +548,13 @@ Compare the output of the example of [Search with dependency pairs](#search-with
 
 ```sh
 % make check-dependency-pairs
+```
+
+Run the statements and the query of [Index dependency pairs](#index-dependency-pairs), and compare the output with the one above. The extension in `target/debug` has to be built with `embed-ipadic` and `embed-dependency-ipadic`:
+
+```sh
+% cargo build --features=embed-ipadic,embed-dependency-ipadic
+% make check-dependency-pair-indexes
 ```
 
 ## Lint

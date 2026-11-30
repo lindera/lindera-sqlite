@@ -38,6 +38,19 @@
 //! CREATE VIRTUAL TABLE example USING fts5(content, tokenize='lindera_tokenizer');
 //! ```
 //!
+//! ### A Configuration for Each Table
+//!
+//! The arguments of `tokenize` after the name of the tokenizer give a table a configuration file
+//! of its own, `config <path>`, in place of the one of `LINDERA_CONFIG_FILE`, and make a string of
+//! a query find the documents with any of its tokens, `query any` (see
+//! [`tokenizer_from_arguments`]). With the configurations of the dependency pairs, a table can
+//! index the pairs of the text of another:
+//!
+//! ```sql
+//! CREATE VIRTUAL TABLE pairs USING fts5(text,
+//!     tokenize = "lindera_tokenizer config 'resources/lindera-dependency-pairs.yml' query any");
+//! ```
+//!
 //! ### Searching
 //!
 //! ```sql
@@ -59,6 +72,8 @@ extern crate alloc;
 mod common;
 #[cfg(feature = "extension")]
 mod extension;
+
+use std::path::Path;
 
 use libc::{c_char, c_int, c_uchar, c_void};
 
@@ -113,6 +128,90 @@ pub fn load_tokenizer() -> Result<Tokenizer, c_int> {
     Ok(tokenizer)
 }
 
+/// Loads a Lindera tokenizer from the configuration file `path`, in place of the file that
+/// `LINDERA_CONFIG_FILE` names.
+///
+/// # Errors
+///
+/// Returns [`SQLITE_ERROR`] when the file cannot be read or does not make a tokenizer. The cause
+/// goes to the standard error.
+pub fn load_tokenizer_from(path: &Path) -> Result<Tokenizer, c_int> {
+    let builder = TokenizerBuilder::from_file(path).map_err(|e| {
+        eprintln!(
+            "lindera_tokenizer: failed to read the configuration {}: {e}",
+            path.display()
+        );
+        SQLITE_ERROR
+    })?;
+    builder.build().map_err(|e| {
+        eprintln!(
+            "lindera_tokenizer: failed to make a tokenizer from {}: {e}",
+            path.display()
+        );
+        SQLITE_ERROR
+    })
+}
+
+/// Makes the tokenizer of a table from the arguments of its option `tokenize`, the words after
+/// `lindera_tokenizer`:
+///
+/// - `config <path>`: the configuration file of the table. A relative path is read from the
+///   working directory of the process. Without it, the file that `LINDERA_CONFIG_FILE` names.
+/// - `query any`: the tokens of a string of a query go to one position, as synonyms of one
+///   another, so that the string finds the documents with any of them, in place of the phrase of
+///   them. FTS5 then counts, for the IDF of the string, the documents with any of its tokens.
+///
+/// ```sql
+/// CREATE VIRTUAL TABLE pairs USING fts5(text,
+///     tokenize = "lindera_tokenizer config 'resources/lindera-dependency-pairs.yml' query any");
+/// ```
+///
+/// # Errors
+///
+/// Returns [`SQLITE_ERROR`] for an unknown word, a word given twice, a word without its value,
+/// or a configuration that does not make a tokenizer, and the error of [`load_tokenizer`]
+/// without `config`. FTS5 reports any of them as `error in tokenizer constructor`, so the cause
+/// goes to the standard error.
+pub fn tokenizer_from_arguments(arguments: &[&str]) -> Result<Fts5Tokenizer, c_int> {
+    let fail = |message: String| {
+        eprintln!("lindera_tokenizer: {message}");
+        SQLITE_ERROR
+    };
+    let mut config: Option<&str> = None;
+    let mut query_any = false;
+    let mut words = arguments.iter().copied();
+    while let Some(word) = words.next() {
+        if word != "config" && word != "query" {
+            return Err(fail(format!(
+                "unknown argument {word:?}: the arguments are config <path> and query any"
+            )));
+        }
+        let value = words
+            .next()
+            .ok_or_else(|| fail(format!("the argument {word:?} has no value")))?;
+        let given_twice = match word {
+            "config" => config.replace(value).is_some(),
+            _ if value != "any" => {
+                return Err(fail(format!(
+                    "unknown value {value:?} of the argument \"query\": it is \"any\""
+                )));
+            }
+            _ => std::mem::replace(&mut query_any, true),
+        };
+        if given_twice {
+            return Err(fail(format!("the argument {word:?} is given twice")));
+        }
+    }
+    let tokenizer = match config {
+        Some(path) => load_tokenizer_from(Path::new(path))?,
+        None => load_tokenizer()?,
+    };
+    Ok(Fts5Tokenizer {
+        tokenizer,
+        query_any,
+    })
+}
+
 /// C-compatible FTS5 tokenization function.
 ///
 /// This is the main entry point called by SQLite's FTS5 extension to tokenize text.
@@ -123,7 +222,7 @@ pub fn load_tokenizer() -> Result<Tokenizer, c_int> {
 ///
 /// - `tokenizer` - Pointer to the [`Fts5Tokenizer`] instance
 /// - `p_ctx` - Context pointer passed to the token callback function
-/// - `_flags` - Tokenization flags (currently unused)
+/// - `flags` - Tokenization flags: [`FTS5_TOKENIZE_QUERY`] for the text of a query
 /// - `p_text` - Pointer to the input text buffer (UTF-8 encoded)
 /// - `n_text` - Length of the input text in bytes
 /// - `x_token` - Callback function invoked for each token found
@@ -162,13 +261,13 @@ pub fn load_tokenizer() -> Result<Tokenizer, c_int> {
 pub extern "C" fn lindera_fts5_tokenize(
     tokenizer: *mut Fts5Tokenizer,
     p_ctx: *mut c_void,
-    _flags: c_int,
+    flags: c_int,
     p_text: *const c_char,
     n_text: c_int,
     x_token: TokenFunction,
 ) -> c_int {
     crate::common::ffi_panic_boundary(|| {
-        lindera_fts5_tokenize_internal(tokenizer, p_ctx, p_text, n_text, x_token)?;
+        lindera_fts5_tokenize_internal(tokenizer, p_ctx, flags, p_text, n_text, x_token)?;
         Ok(())
     })
 }
@@ -183,6 +282,7 @@ pub extern "C" fn lindera_fts5_tokenize(
 ///
 /// - `tokenizer` - Pointer to the [`Fts5Tokenizer`] instance
 /// - `p_ctx` - Context pointer to pass to the token callback
+/// - `flags` - Tokenization flags: [`FTS5_TOKENIZE_QUERY`] for the text of a query
 /// - `p_text` - Raw pointer to UTF-8 encoded text
 /// - `n_text` - Length of text in bytes
 /// - `x_token` - Callback function to invoke for each token
@@ -212,7 +312,8 @@ pub extern "C" fn lindera_fts5_tokenize(
 ///
 /// For each token, the callback is invoked with:
 /// - `p_ctx` - Context pointer (unchanged)
-/// - `0` - Flags (currently always 0)
+/// - Flags: 0, but [`FTS5_TOKEN_COLOCATED`] for the second token of a query and the ones after
+///   it, when the table has `query any` (see [`tokenizer_from_arguments`])
 /// - Token surface as C string pointer
 /// - Token length in bytes
 /// - Byte offset of token start in original text
@@ -221,6 +322,7 @@ pub extern "C" fn lindera_fts5_tokenize(
 fn lindera_fts5_tokenize_internal(
     tokenizer: *mut Fts5Tokenizer,
     p_ctx: *mut c_void,
+    flags: c_int,
     p_text: *const c_char,
     n_text: c_int,
     x_token: TokenFunction,
@@ -230,39 +332,29 @@ fn lindera_fts5_tokenize_internal(
     }
 
     let input = unsafe { InputText::from_raw_parts(p_text, n_text)? };
-    let mut tokenizer = unsafe { TokenizerHandle::new(tokenizer)? };
+    let tokenizer = unsafe { tokenizer.as_mut() }.ok_or(SQLITE_INTERNAL)?;
     let callback = crate::common::TokenCallback::new(p_ctx, x_token);
+    let colocated = tokenizer.query_any && flags & FTS5_TOKENIZE_QUERY != 0;
 
-    tokenizer.emit_tokens(input.as_str(), &callback)
-}
-
-struct TokenizerHandle<'a> {
-    inner: &'a mut Fts5Tokenizer,
-}
-
-impl<'a> TokenizerHandle<'a> {
-    unsafe fn new(ptr: *mut Fts5Tokenizer) -> Result<Self, c_int> {
-        let inner = unsafe { ptr.as_mut() }.ok_or(SQLITE_INTERNAL)?;
-        Ok(Self { inner })
+    let tokens = tokenizer
+        .tokenizer
+        .tokenize(input.as_str())
+        .map_err(|_| SQLITE_INTERNAL)?;
+    for (index, token) in tokens.iter().enumerate() {
+        let token_flags = if colocated && index > 0 {
+            FTS5_TOKEN_COLOCATED
+        } else {
+            0
+        };
+        callback.emit_with(
+            token_flags,
+            token.surface.as_bytes(),
+            token.byte_start,
+            token.byte_end,
+        )?;
     }
 
-    fn emit_tokens(
-        &mut self,
-        input: &str,
-        callback: &crate::common::TokenCallback,
-    ) -> Result<(), c_int> {
-        let tokens = self
-            .inner
-            .tokenizer
-            .tokenize(input)
-            .map_err(|_| SQLITE_INTERNAL)?;
-
-        for token in tokens {
-            callback.emit(token.surface.as_bytes(), token.byte_start, token.byte_end)?;
-        }
-
-        Ok(())
-    }
+    Ok(())
 }
 
 struct InputText<'a> {
@@ -313,6 +405,7 @@ mod tests {
         lindera_fts5_tokenize_internal(
             tokenizer,
             &mut tokens as *mut _ as *mut c_void,
+            0,
             input.as_bytes().as_ptr() as *const c_char,
             input.len() as i32,
             token_callback,
@@ -357,16 +450,14 @@ mod tests {
         let tokenizer = TokenizerBuilder::from_file(&config_path(name))
             .and_then(|builder| builder.build())
             .unwrap_or_else(|e| panic!("{name} should build a tokenizer: {e}"));
-        Fts5Tokenizer { tokenizer }
+        Fts5Tokenizer::new(tokenizer)
     }
 
     #[test]
     fn it_emits_segments() {
         let input = "Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。";
 
-        let mut tokenizer = Fts5Tokenizer {
-            tokenizer: load_tokenizer().unwrap(),
-        };
+        let mut tokenizer = Fts5Tokenizer::new(load_tokenizer().unwrap());
 
         assert_eq!(
             emit(&mut tokenizer, input),
@@ -389,13 +480,12 @@ mod tests {
         let input = b"\xc3\x28";
         let mut tokens: Vec<(String, c_int, c_int)> = vec![];
 
-        let mut tokenizer = Fts5Tokenizer {
-            tokenizer: load_tokenizer().unwrap(),
-        };
+        let mut tokenizer = Fts5Tokenizer::new(load_tokenizer().unwrap());
         assert_eq!(
             lindera_fts5_tokenize_internal(
                 &mut tokenizer,
                 &mut tokens as *mut _ as *mut c_void,
+                0,
                 input.as_ptr() as *const c_char,
                 input.len() as i32,
                 token_callback,
@@ -405,6 +495,123 @@ mod tests {
         );
 
         assert_eq!(tokens, []);
+    }
+
+    /// The flag of `xTokenize` for the text of a document (`FTS5_TOKENIZE_DOCUMENT`).
+    const FTS5_TOKENIZE_DOCUMENT: c_int = 0x0004;
+
+    extern "C" fn flags_callback(
+        ctx: *mut c_void,
+        flags: c_int,
+        token: *const c_char,
+        token_len: c_int,
+        _start: c_int,
+        _end: c_int,
+    ) -> c_int {
+        let tokens_ptr = ctx as *mut _ as *mut Vec<(String, c_int)>;
+        let tokens = unsafe { tokens_ptr.as_mut() }.expect("tokens pointer");
+        let slice =
+            unsafe { core::slice::from_raw_parts(token as *const c_uchar, token_len as usize) };
+        let token = String::from_utf8(slice.to_vec()).expect("Expected utf-8 token");
+        tokens.push((token, flags));
+        SQLITE_OK
+    }
+
+    /// Returns the tokens of `input`, tokenized with the flags `xTokenize` is called with, and
+    /// the flags of each token.
+    fn emit_flags(
+        tokenizer: &mut Fts5Tokenizer,
+        flags: c_int,
+        input: &str,
+    ) -> Vec<(String, c_int)> {
+        let mut tokens: Vec<(String, c_int)> = vec![];
+        lindera_fts5_tokenize_internal(
+            tokenizer,
+            &mut tokens as *mut _ as *mut c_void,
+            flags,
+            input.as_bytes().as_ptr() as *const c_char,
+            input.len() as i32,
+            flags_callback,
+        )
+        .expect("tokenize internal should not fail");
+        tokens
+    }
+
+    #[test]
+    fn it_reads_the_arguments_of_tokenize() {
+        assert!(
+            !tokenizer_from_arguments(&[])
+                .expect("no argument")
+                .query_any
+        );
+        assert!(
+            tokenizer_from_arguments(&["query", "any"])
+                .expect("query any")
+                .query_any
+        );
+
+        let wrong: [&[&str]; 6] = [
+            &["bogus"],
+            &["config"],
+            &["query"],
+            &["query", "phrase"],
+            &["query", "any", "query", "any"],
+            &["config", "resources/missing.yml"],
+        ];
+        for arguments in wrong {
+            assert_eq!(
+                tokenizer_from_arguments(arguments).err(),
+                Some(SQLITE_ERROR),
+                "{arguments:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn it_puts_the_tokens_of_a_query_at_one_position_with_query_any() {
+        let input = "形態素解析エンジン";
+        let mut any = tokenizer_from_arguments(&["query", "any"]).expect("query any");
+        let query = emit_flags(&mut any, FTS5_TOKENIZE_QUERY, input);
+        assert!(query.len() > 1, "{query:?}");
+        assert_eq!(query[0].1, 0);
+        assert!(
+            query[1..]
+                .iter()
+                .all(|(_, flags)| *flags == FTS5_TOKEN_COLOCATED),
+            "{query:?}"
+        );
+
+        // The text of a document keeps a position for each token.
+        let document = emit_flags(&mut any, FTS5_TOKENIZE_DOCUMENT, input);
+        assert!(
+            document.iter().all(|(_, flags)| *flags == 0),
+            "{document:?}"
+        );
+        // So does a query of a table without query any.
+        let mut phrase = tokenizer_from_arguments(&[]).expect("no argument");
+        let query = emit_flags(&mut phrase, FTS5_TOKENIZE_QUERY, input);
+        assert!(query.iter().all(|(_, flags)| *flags == 0), "{query:?}");
+    }
+
+    #[cfg(all(feature = "embed-ipadic", feature = "embed-unidic"))]
+    #[test]
+    fn it_reads_the_configuration_that_config_names() {
+        // LINDERA_CONFIG_FILE names the IPADIC configuration, and config the UniDic one.
+        let path = config_path("lindera-unidic.yml");
+        let path = path.to_str().expect("a path in UTF-8");
+        let mut from_config = tokenizer_from_arguments(&["config", path]).expect("config");
+        let mut unidic = fts5_tokenizer_from("lindera-unidic.yml");
+        let mut from_environment = tokenizer_from_arguments(&[]).expect("no argument");
+
+        let input = "Linderaは形態素解析エンジンです。";
+        assert_eq!(
+            surfaces(&mut from_config, input),
+            surfaces(&mut unidic, input)
+        );
+        assert_ne!(
+            surfaces(&mut from_config, input),
+            surfaces(&mut from_environment, input)
+        );
     }
 
     #[cfg(feature = "embed-ipadic")]
@@ -519,7 +726,7 @@ mod tests {
         assert!(tokens.iter().all(|token| token.dependency().is_some()));
 
         // And FTS5 receives the same tokens as without it.
-        let mut with_filter = Fts5Tokenizer { tokenizer };
+        let mut with_filter = Fts5Tokenizer::new(tokenizer);
         let mut without_filter = fts5_tokenizer_from("lindera.yml");
         for text in [
             "Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。",

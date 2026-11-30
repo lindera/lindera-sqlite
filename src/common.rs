@@ -31,6 +31,19 @@ pub const SQLITE_INTERNAL: c_int = 2;
 /// Value: 21
 pub const SQLITE_MISUSE: c_int = 21;
 
+/// SQLite error status code.
+///
+/// Returned by the tokenizer constructor for wrong arguments of `tokenize`.
+/// Value: 1
+pub const SQLITE_ERROR: c_int = 1;
+
+/// The flag of `xTokenize` for the text of a query (`FTS5_TOKENIZE_QUERY` of `fts5.h`).
+pub const FTS5_TOKENIZE_QUERY: c_int = 0x0001;
+
+/// The flag of a token at the position of the token before it, as a synonym of it
+/// (`FTS5_TOKEN_COLOCATED` of `fts5.h`).
+pub const FTS5_TOKEN_COLOCATED: c_int = 0x0001;
+
 /// Wrapper for Lindera tokenizer used in FTS5.
 ///
 /// This structure wraps the Lindera [`Tokenizer`] for use in the FTS5 tokenizer API.
@@ -44,6 +57,19 @@ pub const SQLITE_MISUSE: c_int = 21;
 pub struct Fts5Tokenizer {
     /// The underlying Lindera tokenizer instance.
     pub tokenizer: Tokenizer,
+    /// Whether the tokens of a string of a query go to one position, so that the string finds the
+    /// documents with any of them (the argument `query any` of `tokenize`).
+    pub query_any: bool,
+}
+
+impl Fts5Tokenizer {
+    /// A tokenizer whose query strings are phrases of their tokens, as FTS5 makes them.
+    pub fn new(tokenizer: Tokenizer) -> Self {
+        Self {
+            tokenizer,
+            query_any: false,
+        }
+    }
 }
 
 /// Convenience wrapper around SQLite's token callback.
@@ -65,13 +91,24 @@ impl TokenCallback {
     /// Emits a token back to SQLite, returning any propagated SQLite
     /// status code as an error.
     pub fn emit(&self, token: &[u8], byte_start: usize, byte_end: usize) -> Result<(), c_int> {
+        self.emit_with(0, token, byte_start, byte_end)
+    }
+
+    /// Emits a token with the flags `FTS5_TOKEN_*` of `flags`.
+    pub fn emit_with(
+        &self,
+        flags: c_int,
+        token: &[u8],
+        byte_start: usize,
+        byte_end: usize,
+    ) -> Result<(), c_int> {
         let token_len = cast_usize_to_c_int(token.len())?;
         let start = cast_usize_to_c_int(byte_start)?;
         let end = cast_usize_to_c_int(byte_end)?;
 
         let status = (self.function)(
             self.context,
-            0,
+            flags,
             token.as_ptr() as *const c_char,
             token_len,
             start,
@@ -113,7 +150,8 @@ where
 /// # Parameters
 ///
 /// - `p_ctx` - Context pointer passed through from the tokenization call
-/// - `t_flags` - Token flags (currently always 0 in this implementation)
+/// - `t_flags` - Token flags: 0, or [`FTS5_TOKEN_COLOCATED`] for a token of a query of a table
+///   with `query any` that goes to the position of the token before it
 /// - `p_token` - Pointer to the token text (UTF-8 encoded)
 /// - `n_token` - Length of the token in bytes
 /// - `i_start` - Byte offset where the token starts in the original text
