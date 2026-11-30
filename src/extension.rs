@@ -32,6 +32,14 @@ use crate::{lindera_fts5_tokenize, tokenizer_from_arguments};
 /// `ensure_fts5_api_version`).
 pub const FTS5_API_VERSION: c_int = 2;
 
+/// The version number of the oldest SQLite this extension loads into, 3.20.0, as
+/// `sqlite3_libversion_number()` gives it (`X * 1000000 + Y * 1000 + Z`).
+///
+/// The extension takes the `fts5_api` with `sqlite3_bind_pointer`, which SQLite 3.20.0 added, and
+/// reads it from the table of routines that SQLite passes to the entry point. The table of an older
+/// SQLite ends before that slot.
+pub const MIN_SQLITE_VERSION_NUMBER: c_int = 3_020_000;
+
 /// Opaque SQLite database handle.
 ///
 /// Use the type provided by libsqlite3-sys for ABI compatibility.
@@ -118,11 +126,7 @@ impl<'a> SqliteApi<'a> {
     fn ensure_supported_version(&self) -> Result<(), c_int> {
         let libversion_number = self.raw.libversion_number.ok_or(SQLITE_INTERNAL)?;
 
-        if unsafe { libversion_number() } < 302000 {
-            Err(SQLITE_MISUSE)
-        } else {
-            Ok(())
-        }
+        check_sqlite_version(unsafe { libversion_number() })
     }
 
     fn prepare_statement(
@@ -316,6 +320,16 @@ fn lindera_fts_tokenizer_internal_init(
     Ok(())
 }
 
+/// Refuses an SQLite older than 3.20.0 ([`MIN_SQLITE_VERSION_NUMBER`]), given the number of its
+/// version, with [`SQLITE_MISUSE`].
+fn check_sqlite_version(version_number: c_int) -> Result<(), c_int> {
+    if version_number < MIN_SQLITE_VERSION_NUMBER {
+        Err(SQLITE_MISUSE)
+    } else {
+        Ok(())
+    }
+}
+
 fn ensure_fts5_api_version(fts5_api: &FTS5API) -> Result<(), c_int> {
     // Accept any API at or above the version this extension targets, rather than an exact match.
     //
@@ -478,5 +492,17 @@ mod tests {
                 ("bind_pointer", 219),
             ]
         );
+    }
+
+    /// Checks the bound of the versions of SQLite that the extension loads into: 3.20.0, whose
+    /// number is 3020000.
+    #[test]
+    fn it_refuses_an_sqlite_older_than_3_20_0() {
+        // 3.19.999 does not exist, but its number is the last one before 3.20.0.
+        assert_eq!(check_sqlite_version(3_019_999), Err(SQLITE_MISUSE));
+        assert_eq!(check_sqlite_version(3_019_004), Err(SQLITE_MISUSE));
+        assert_eq!(check_sqlite_version(3_020_000), Ok(()));
+        // The version that libsqlite3-sys bundles.
+        assert_eq!(check_sqlite_version(3_054_001), Ok(()));
     }
 }
