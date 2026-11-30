@@ -67,6 +67,8 @@ The former name of the variable, `LINDERA_CONFIG_PATH`, still works with Lindera
 sqlite> .load ./target/debug/liblindera_sqlite lindera_fts5_tokenizer_init
 ```
 
+The extension needs SQLite 3.20.0 or later, with FTS5, and refuses to load into an older one: it takes the API of FTS5 with `sqlite3_bind_pointer`, which SQLite 3.20.0 added.
+
 ## Create table using FTS5 with Lindera tokenizer
 
 ```sql
