@@ -82,9 +82,14 @@ pub const DOCUMENTS: [(&str, &str); 20] = [
     ("C6", "頭痛に効く薬を探した。"),
 ];
 
-/// The queries, as a user would type them: without 。 at the end.
-pub const QUERIES: [(&str, &str); 3] = [
-    ("Q1", "犬が人を噛んだ"),
-    ("Q2", "駅に近いホテル"),
-    ("Q3", "頭痛を治す薬"),
+/// The queries, as a user would type them: without 。 at the end. The third
+/// field says what each looks for, in the words of the example of lindera-tantivy.
+pub const QUERIES: [(&str, &str, &str); 3] = [
+    (
+        "Q1",
+        "犬が人を噛んだ",
+        "a dog bites a person (the dog is the subject)",
+    ),
+    ("Q2", "駅に近いホテル", "a hotel that is near the station"),
+    ("Q3", "頭痛を治す薬", "a medicine that cures a headache"),
 ];

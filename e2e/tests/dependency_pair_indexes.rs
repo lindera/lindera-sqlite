@@ -116,7 +116,7 @@ fn it_finds_the_documents_as_readme_shows() {
         .prepare(&block(&readme, QUERY))
         .expect("the query of README.md should prepare");
     let mut output = Vec::new();
-    for (name, text) in QUERIES {
+    for (name, text, _) in QUERIES {
         output.push(format!("{name} {text}"));
         let rows = statement
             .query_map([quoted(text)], |row| {
