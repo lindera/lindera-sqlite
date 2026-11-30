@@ -1,14 +1,17 @@
-//! Search with dependency pairs: the dependencies that the token filter
-//! `japanese_dependency` finds, kept as pairs of words in a table of their own,
-//! boost the documents of a query.
+//! Search with dependency pairs, next to other ways to query the same index:
+//! the dependencies that the token filter `japanese_dependency` finds, kept as
+//! pairs of words in a table of their own, boost or select the documents of a
+//! query.
 //!
 //! A tokenizer of FTS5 passes only the text and the offsets of each token to
 //! SQLite, so the dependencies cannot reach an index through
 //! `lindera_tokenizer`. This example calls Lindera itself to make pairs of words
-//! from the dependencies, keeps them in a second table, and adds a constant to
-//! the score of a document for each pair of the query that the document has.
-//! It is the example of lindera-tantivy, `examples/dependency_pairs.rs`, with
-//! the same documents and queries, on SQLite.
+//! from the dependencies, and keeps them in a second table. It runs each query
+//! in five ways (see [`Way`]): with any of its words, with all of them, as a
+//! phrase, with a constant added to the score of a document for each pair of
+//! the query that the document has, and with a pair of the query as a
+//! condition. lindera-tantivy has an example of the same kind,
+//! `examples/dependency_pairs.rs`.
 //!
 //! The section "Search with dependency pairs" of the README shows the output and
 //! how to read it. The first argument chooses the dictionary, `ipadic` (the
@@ -40,26 +43,47 @@ use lindera::token::{BunsetsuRole, Token};
 use lindera_sqlite_e2e::open_with_extension;
 use rusqlite::{Connection, params};
 
-/// The documents: four on dogs that bite, three on cheap hotels near a
-/// station, and four on a medicine for a headache.
-const DOCUMENTS: [(&str, &str); 11] = [
-    ("A1", "散歩中の犬が通行人を噛んだ。"),
-    ("A2", "男が警察犬を噛んで逮捕された。"),
-    ("A3", "人が犬を噛むとニュースになる。"),
-    ("A4", "犬に噛まれた人が病院に運ばれた。"),
-    ("B1", "安いホテルが駅の近くに多い。"),
-    ("B2", "駅の近くの安い居酒屋とホテルを紹介する。"),
-    ("B3", "ホテルは高いが、朝食は安い。"),
-    ("C1", "この薬は頭痛を治す効果がある。"),
-    ("C2", "頭痛を素早く治す市販薬の選び方を解説する。"),
-    ("C3", "この薬を飲むと頭痛になることがある。"),
+/// The documents: a group for each query, A for Q1, B for Q2 and C for Q3.
+///
+/// Each group has the text of its query, the same meaning in other words, and
+/// the words of the query in other relations, or some of them, so that the ways
+/// to query find different documents. The groups are on different subjects:
+/// each word of a query is in less than half of the documents, and FTS5 floors
+/// the IDF of a word that half of them or more have.
+const DOCUMENTS: [(&str, &str); 20] = [
+    // The same sentence, the same in another word order, the roles reversed,
+    // a relative clause, the passive, every word in another event, no 犬, and
+    // 犬 alone.
+    ("A1", "犬が人を噛んだ。"),
+    ("A2", "人を犬が噛んだ。"),
+    ("A3", "人が犬を噛んだ。"),
+    ("A4", "犬が噛んだ人が病院に運ばれた。"),
+    ("A5", "人が犬に噛まれた。"),
+    ("A6", "犬と遊んだ人が猫に噛まれた。"),
+    ("A7", "猫が人を噛んだ。"),
+    ("A8", "犬が吠えた。"),
+    // The same phrase, the same in another word order, every word with 近い
+    // on another word, 近く in place of 近い, no ホテル, and ホテル alone.
+    ("B1", "駅に近いホテルに泊まった。"),
+    ("B2", "そのホテルは駅に近い。"),
+    ("B3", "駅から遠いが海に近いホテルだ。"),
+    ("B4", "駅の近くのホテルを探した。"),
+    ("B5", "駅に近い公園で遊んだ。"),
+    ("B6", "ホテルの朝食がおいしい。"),
+    // The same phrase, the same in another word order, a means, the negation,
+    // every word in another relation, and 効く in place of 治す.
+    ("C1", "頭痛を治す薬を買った。"),
+    ("C2", "この薬は頭痛を治す。"),
+    ("C3", "薬で頭痛を治した。"),
     ("C4", "頭痛は治さずに放置した。薬は嫌いだ。"),
+    ("C5", "この薬を飲むと頭痛になることがある。"),
+    ("C6", "頭痛に効く薬を探した。"),
 ];
 
 /// The queries, as a user would type them: without 。 at the end.
 const QUERIES: [(&str, &str); 3] = [
-    ("Q1", "犬が人を噛んだ事件"),
-    ("Q2", "駅に近い安いホテル"),
+    ("Q1", "犬が人を噛んだ"),
+    ("Q2", "駅に近いホテル"),
     ("Q3", "頭痛を治す薬"),
 ];
 
@@ -93,8 +117,8 @@ const SCHEMA: &str = "
 
 /// The documents that `?1`, an FTS5 query of the words, finds, with the score
 /// of their words, the score with the boost of the pairs in `query_pairs` that
-/// they have, and those pairs. The documents of the same score are in the order
-/// they were added.
+/// they have, and those pairs. [`rank`] adds the condition of a [`Way`] and the
+/// order.
 const RANKING: &str = "
     WITH boosts AS (
         SELECT doc_pairs.doc AS doc,
@@ -105,12 +129,83 @@ const RANKING: &str = "
         GROUP BY doc_pairs.doc
     )
     SELECT docs.name,
+           docs.text,
            -bm25(docs) AS by_words,
            -bm25(docs) + coalesce(boosts.boost, 0.0) AS with_pairs,
            coalesce(boosts.matched, '') AS matched
     FROM docs LEFT JOIN boosts ON boosts.doc = docs.rowid
     WHERE docs MATCH ?1
 ";
+
+/// The condition of [`Way::WithPairB`] on [`RANKING`]: the document has a pair
+/// B of the query.
+const WITH_PAIR_B: &str = "
+    AND EXISTS (
+        SELECT 1
+        FROM query_pairs JOIN doc_pairs ON doc_pairs.pair = query_pairs.pair
+        WHERE query_pairs.kind = 'B' AND doc_pairs.doc = docs.rowid
+    )
+";
+
+/// A way to query the documents. Each scores a document by `-bm25()` of its
+/// words, but [`Way::WithPairs`], and orders the documents of the same score
+/// as they were added.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    /// The documents with any of the words of the query.
+    Any,
+    /// The documents with all of them.
+    All,
+    /// The documents with them in the order of the query, next to each other.
+    Phrase,
+    /// The documents of [`Way::Any`], with [`WEIGHT_A`] added to the score for
+    /// each pair A of the query that a document has, and [`WEIGHT_B`] for each
+    /// pair B.
+    WithPairs,
+    /// The documents of [`Way::Any`] that have a pair B of the query.
+    WithPairB,
+}
+
+/// The ways, in the order of the output.
+const WAYS: [Way; 5] = [
+    Way::Any,
+    Way::All,
+    Way::Phrase,
+    Way::WithPairs,
+    Way::WithPairB,
+];
+
+impl Way {
+    /// The heading of the way in the output.
+    fn label(self) -> String {
+        match self {
+            Way::Any => "OR: any of the words".to_string(),
+            Way::All => "AND: all the words".to_string(),
+            Way::Phrase => "phrase: the words in order, next to each other".to_string(),
+            Way::WithPairs => format!(
+                "OR + pairs: OR, plus {WEIGHT_A:.1} for each pair A and {WEIGHT_B:.1} for each pair B"
+            ),
+            Way::WithPairB => {
+                "OR, a pair B: OR, only the documents with a pair B of the query".to_string()
+            }
+        }
+    }
+
+    /// The FTS5 query of the way for the query `text`, whose bunsetsu are
+    /// `bunsetsu`.
+    fn fts5_query(self, text: &str, bunsetsu: &[String]) -> String {
+        match self {
+            Way::All => join(bunsetsu, " AND "),
+            Way::Phrase => quoted(text),
+            Way::Any | Way::WithPairs | Way::WithPairB => join(bunsetsu, " OR "),
+        }
+    }
+
+    /// Whether the way uses the pairs, whose matches the output shows.
+    fn uses_pairs(self) -> bool {
+        matches!(self, Way::WithPairs | Way::WithPairB)
+    }
+}
 
 /// A bunsetsu of a text.
 struct Bunsetsu {
@@ -147,6 +242,8 @@ impl Pairs {
 struct Ranked {
     /// The name of the document, such as `A1`.
     name: String,
+    /// Its text.
+    text: String,
     /// Its score in the ranking.
     score: f64,
     /// The pairs of the query that it has, A then B.
@@ -258,31 +355,51 @@ fn words(connection: &Connection, rowid: i64, text: &str) -> rusqlite::Result<Ve
     statement.query_map([rowid], |row| row.get(0))?.collect()
 }
 
-/// An FTS5 query that finds the documents with any of `texts`, each a string
-/// in double quotes.
+/// `text` as a string of an FTS5 query, in double quotes.
 ///
-/// FTS5 analyzes each string with the tokenizer of the table, as it does the
-/// text of a document, so the strings are the bunsetsu of the query as they are
-/// written, and not its words: a base form alone can be analyzed as another
-/// word. 嫌い, the base form of 嫌いだ, is 嫌う when it stands alone, while
-/// 嫌いだ。 gives 嫌い. A string without a word, such as 。, finds no document.
-fn any_of(texts: &[String]) -> String {
-    texts
-        .iter()
-        .map(|text| format!("\"{}\"", text.replace('"', "\"\"")))
-        .collect::<Vec<_>>()
-        .join(" OR ")
+/// FTS5 analyzes the string with the tokenizer of the table, as it does the
+/// text of a document, and finds the documents with its words in its order,
+/// next to each other: a phrase. A token that the tokenizer drops, such as a
+/// particle, leaves no gap, so 市販の薬 finds 市販薬の.
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('"', "\"\""))
 }
 
-/// The documents that `query` finds, best first by the column `score` of
-/// [`RANKING`], `by_words` or `with_pairs`.
-fn rank(connection: &Connection, query: &str, score: &str) -> rusqlite::Result<Vec<Ranked>> {
-    let mut statement =
-        connection.prepare(&format!("{RANKING} ORDER BY {score} DESC, docs.rowid"))?;
+/// An FTS5 query of `texts`, each [`quoted`], joined by `operator`, ` OR ` or
+/// ` AND `.
+///
+/// The strings are the bunsetsu of the query as they are written, and not its
+/// words: a base form alone can be analyzed as another word. 嫌い, the base
+/// form of 嫌いだ, is 嫌う when it stands alone, while 嫌いだ。 gives 嫌い. A
+/// string without a word, such as 。, finds no document.
+fn join(texts: &[String], operator: &str) -> String {
+    texts
+        .iter()
+        .map(|text| quoted(text))
+        .collect::<Vec<_>>()
+        .join(operator)
+}
+
+/// The documents that `query`, the FTS5 query of `way`, finds, best first.
+fn rank(connection: &Connection, query: &str, way: Way) -> rusqlite::Result<Vec<Ranked>> {
+    let score = if way == Way::WithPairs {
+        "with_pairs"
+    } else {
+        "by_words"
+    };
+    let condition = if way == Way::WithPairB {
+        WITH_PAIR_B
+    } else {
+        ""
+    };
+    let mut statement = connection.prepare(&format!(
+        "{RANKING} {condition} ORDER BY {score} DESC, docs.rowid"
+    ))?;
     statement
         .query_map([query], |row| {
             Ok(Ranked {
                 name: row.get("name")?,
+                text: row.get("text")?,
                 score: row.get(score)?,
                 matched: row.get("matched")?,
             })
@@ -365,11 +482,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     for (rowid, (name, text)) in (1..).zip(QUERIES) {
         let pairs = pairs(&analyzer, text)?;
         let words = words(&connection, rowid, text)?;
-        let query = any_of(&pairs.bunsetsu);
         println!("{name} {text}");
         println!("   bunsetsu: {}", pairs.arcs.join("  "));
         println!("   words: {}", words.join(" "));
-        println!("   match: {query}");
         println!("   A: {}", joined(&pairs.a));
         println!("   B: {}", joined(&pairs.b));
 
@@ -383,26 +498,32 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
 
-        // By the words: BM25 over the table of the text, for the documents
-        // with the words of any bunsetsu of the query (see `any_of`); each
-        // bunsetsu of these queries has one word. With the pairs: the same
-        // documents, each with a constant added for each pair of the query
-        // that it has. The pairs reorder the documents and add none.
-        let left = rank(&connection, &query, "by_words")?;
-        let right = rank(&connection, &query, "with_pairs")?;
-        println!("   by the words    with the pairs");
-        for (rank, (left, right)) in left.iter().zip(right.iter()).enumerate() {
-            let line = format!(
-                "   {}. {} {:5.2}    {}. {} {:5.2}  {}",
-                rank + 1,
-                left.name,
-                left.score,
-                rank + 1,
-                right.name,
-                right.score,
-                right.matched
-            );
-            println!("{}", line.trim_end());
+        // Each way, with its FTS5 query when it is one of the words alone,
+        // and the documents it finds, with the pairs of the query that they
+        // have when it uses the pairs. The pairs reorder or select the
+        // documents of OR, and add none.
+        for way in WAYS {
+            let query = way.fts5_query(text, &pairs.bunsetsu);
+            if way.uses_pairs() {
+                println!("   [{}]", way.label());
+            } else {
+                println!("   [{}] {query}", way.label());
+            }
+            let ranked = rank(&connection, &query, way)?;
+            if ranked.is_empty() {
+                println!("      (no document)");
+            }
+            for (place, document) in (1..).zip(&ranked) {
+                let matched = if way.uses_pairs() && !document.matched.is_empty() {
+                    format!("  ({})", document.matched)
+                } else {
+                    String::new()
+                };
+                println!(
+                    "      {place}. {:5.2}  {} {}{matched}",
+                    document.score, document.name, document.text
+                );
+            }
         }
     }
     Ok(())
