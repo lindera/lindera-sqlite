@@ -34,7 +34,7 @@ Each `embed-*` feature embeds a different set of dictionaries into the built ext
 | `embed-jieba` | Chinese (Jieba) |
 | `embed-cjk` | Japanese (IPADIC) + Korean (ko-dic) + Chinese (Jieba) |
 
-## Set enviromment variable for Lindera configuration
+## Set environment variable for Lindera configuration
 
 When building from source, use the config in `resources/` matching the feature you built. `resources/lindera.yml` is the IPADIC one, used by `embed-ipadic` and `embed-cjk`:
 
@@ -54,6 +54,12 @@ When building from source, use the config in `resources/` matching the feature y
 `embed-cjk` embeds three dictionaries, but a configuration selects one; edit the `dictionary:` line to use ko-dic or Jieba instead.
 
 The former name of the variable, `LINDERA_CONFIG_PATH`, still works with Lindera 7, which prints a deprecation warning on standard error; Lindera 8 removes it.
+
+A table whose `tokenize` has no argument `config` reads the file of the variable whenever a process opens it, to create it or to query it. Without the variable, such a table can be neither created nor queried: the statement fails with `error in tokenizer constructor` (`SQLITE_ERROR`), and the cause goes to the standard error of the process. Every process that opens the database has to name the same file, or a query is analyzed otherwise than the index was. The argument `config` keeps the file in the schema of the table instead (see [Index dependency pairs](#index-dependency-pairs)):
+
+```sql
+sqlite> CREATE VIRTUAL TABLE example USING fts5(content, tokenize = "lindera_tokenizer config 'resources/lindera.yml'");
+```
 
 ## Then start SQLite
 

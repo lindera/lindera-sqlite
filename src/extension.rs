@@ -378,9 +378,8 @@ fn register_lindera_tokenizer(fts5_api: &FTS5API) {
 /// # Returns
 ///
 /// - [`SQLITE_OK`] - Tokenizer created successfully
-/// - [`SQLITE_ERROR`] - Wrong arguments, or a configuration file named by `config` that does not
-///   make a tokenizer
-/// - [`SQLITE_INTERNAL`] - Failed to load the tokenizer of `LINDERA_CONFIG_FILE`
+/// - [`SQLITE_ERROR`] - Wrong arguments, or a configuration, named by `config` or by
+///   `LINDERA_CONFIG_FILE`, that is missing or does not make a tokenizer
 ///
 /// # Memory Management
 ///
