@@ -121,12 +121,26 @@ The filter adds, removes and rewrites no token, and FTS5 receives only the text 
 
 ## Search with dependency pairs
 
-[`e2e/examples/dependency_pairs/main.rs`](e2e/examples/dependency_pairs/main.rs) uses the filter in search. It is [the example of lindera-tantivy](https://github.com/lindera/lindera-tantivy/blob/main/examples/dependency_pairs.rs), with the same documents and queries, on SQLite. The dependencies cannot reach an index through `lindera_tokenizer`, so the example calls Lindera itself to make pairs of words from the dependencies, and keeps them in a table of their own. It runs with IPADIC, and with UniDic when its first argument is `unidic` ([With UniDic](#with-unidic)). Its tables are:
+[`e2e/examples/dependency_pairs/main.rs`](e2e/examples/dependency_pairs/main.rs) uses the filter in search, and compares five ways to query the same index, three with the words alone and two with the pairs. [lindera-tantivy](https://github.com/lindera/lindera-tantivy/blob/main/examples/dependency_pairs.rs) has an example of the same kind. The dependencies cannot reach an index through `lindera_tokenizer`, so the example calls Lindera itself to make pairs of words from the dependencies, and keeps them in a table of their own. It runs with IPADIC, and with UniDic when its first argument is `unidic` ([With UniDic](#with-unidic)). Its tables are:
 
 - `docs`: the text, in FTS5 with `lindera_tokenizer`. Before it loads the extension, the example sets `LINDERA_CONFIG_FILE` to [`e2e/examples/dependency_pairs/ipadic.yml`](e2e/examples/dependency_pairs/ipadic.yml), which keeps the base forms of the nouns, the verbs and the adjectives.
 - `doc_pairs`: the pairs of each document, one per row, in a plain table. Each bunsetsu that depends on another gives A, `<word>><head word>`, and B, `<word>/<particle>><head word>`, from the base form of the head word of each bunsetsu and the particle of the first one: 頭痛を治す gives `頭痛>治す` and `頭痛/を>治す`.
 
-A query finds the documents by its words, with `bm25()` on `docs`, and adds 1.0 to the score of a document for each pair A of the query that the document has, and 2.0 for each pair B. The pairs reorder the documents that have the words, and add no document. With the pairs of the query in a table `query_pairs (pair, kind, weight)`, one statement ranks the documents:
+The 20 documents are in a group for each query: A for Q1 犬が人を噛んだ, B for Q2 駅に近いホテル, and C for Q3 頭痛を治す薬. A group has the text of its query, the same meaning in other words, and the words of the query in other relations, or some of them, so that the ways find different documents. The groups are on different subjects, so that each word of a query is in less than half of the documents: FTS5 floors at 1e-6 the IDF of a word that half of them or more have, and such a word would weigh nothing.
+
+Each way scores a document by `-bm25(docs)`, and orders the documents of the same score as they were added:
+
+| Way | FTS5 query of Q1 | Documents found |
+| --- | --- | --- |
+| OR: any of the words | `"犬が" OR "人を" OR "噛んだ"` | Those with any of the words |
+| AND: all the words | `"犬が" AND "人を" AND "噛んだ"` | Those with all of them |
+| Phrase: the words in order, next to each other | `"犬が人を噛んだ"` | Those with them in the order of the query, next to each other |
+| OR + pairs | As OR | Those of OR, with 1.0 added to the score for each pair A of the query that a document has, and 2.0 for each pair B |
+| OR, a pair B | As OR | Those of OR that have a pair B of the query |
+
+`bm25()` is lower for a better match, hence the minus. FTS5 analyzes each string of a MATCH with the tokenizer of the table, and a base form alone can be analyzed as another word: 嫌い, the base form of 嫌いだ, gives 嫌う when it stands alone. So OR and AND join the bunsetsu of the query as they are written, each in double quotes, and not its words. The phrase is the query whole, in double quotes. A token that the configuration drops, such as a particle, leaves no gap in FTS5, so the phrase 市販の薬 finds 市販薬の. lindera-tantivy keeps the positions of the dropped tokens, and its phrase does not (lindera/lindera-tantivy#125).
+
+With the pairs of the query in a table `query_pairs (pair, kind, weight)`, one statement ranks the documents for the two ways with the pairs:
 
 ```sql
 WITH boosts AS (
@@ -138,6 +152,7 @@ WITH boosts AS (
     GROUP BY doc_pairs.doc
 )
 SELECT docs.name,
+       docs.text,
        -bm25(docs) AS by_words,
        -bm25(docs) + coalesce(boosts.boost, 0.0) AS with_pairs,
        coalesce(boosts.matched, '') AS matched
@@ -146,7 +161,17 @@ WHERE docs MATCH ?1
 ORDER BY with_pairs DESC, docs.rowid
 ```
 
-`bm25()` is lower for a better match, hence the minus. FTS5 analyzes each string of a MATCH with the tokenizer of the table, and a base form alone can be analyzed as another word: 嫌い, the base form of 嫌いだ, gives 嫌う when it stands alone. So `?1` is made of the bunsetsu of the query as they are written, each in double quotes, and not of its words: `"犬が" OR "人を" OR "噛んだ" OR "事件"`. A bunsetsu of two words, such as 市販薬の, is a phrase: it finds the documents that have the two words next to each other, as 市販の薬 does, whose の the configuration drops.
+OR, a pair B orders by `by_words` and adds a condition to the `WHERE` clause:
+
+```sql
+AND EXISTS (
+    SELECT 1
+    FROM query_pairs JOIN doc_pairs ON doc_pairs.pair = query_pairs.pair
+    WHERE query_pairs.kind = 'B' AND doc_pairs.doc = docs.rowid
+)
+```
+
+OR, AND and the phrase take the same statement, ordered by `by_words`.
 
 Run it with IPADIC. The target builds the extension with `embed-ipadic`, and the example with the features `embed-ipadic` and `embed-dependency-ipadic` of the package `e2e`:
 
@@ -158,104 +183,203 @@ Run it with IPADIC. The target builds the extension with `embed-ipadic`, and the
 
 ```text
 ## Documents
-A1 散歩中の犬が通行人を噛んだ。
-   bunsetsu: 散歩中の→犬が  犬が→噛んだ。  通行人を→噛んだ。  噛んだ。→(root)
-   A: 中>犬 犬>噛む 通行人>噛む
-   B: 中/の>犬 犬/が>噛む 通行人/を>噛む
-A2 男が警察犬を噛んで逮捕された。
-   bunsetsu: 男が→噛んで  警察犬を→噛んで  噛んで→逮捕された。  逮捕された。→(root)
-   A: 噛む>逮捕 犬>噛む 男>噛む
-   B: 噛む/で>逮捕 犬/を>噛む 男/が>噛む
-A3 人が犬を噛むとニュースになる。
-   bunsetsu: 人が→噛むと  犬を→噛むと  噛むと→なる。  ニュースに→なる。  なる。→(root)
-   A: ニュース>なる 人>噛む 噛む>なる 犬>噛む
-   B: ニュース/に>なる 人/が>噛む 噛む/と>なる 犬/を>噛む
-A4 犬に噛まれた人が病院に運ばれた。
-   bunsetsu: 犬に→噛まれた  噛まれた→人が  人が→運ばれた。  病院に→運ばれた。  運ばれた。→(root)
+A1 犬が人を噛んだ。
+   bunsetsu: 犬が→噛んだ。  人を→噛んだ。  噛んだ。→(root)
+   A: 人>噛む 犬>噛む
+   B: 人/を>噛む 犬/が>噛む
+A2 人を犬が噛んだ。
+   bunsetsu: 人を→噛んだ。  犬が→噛んだ。  噛んだ。→(root)
+   A: 人>噛む 犬>噛む
+   B: 人/を>噛む 犬/が>噛む
+A3 人が犬を噛んだ。
+   bunsetsu: 人が→噛んだ。  犬を→噛んだ。  噛んだ。→(root)
+   A: 人>噛む 犬>噛む
+   B: 人/が>噛む 犬/を>噛む
+A4 犬が噛んだ人が病院に運ばれた。
+   bunsetsu: 犬が→噛んだ  噛んだ→人が  人が→運ばれた。  病院に→運ばれた。  運ばれた。→(root)
    A: 人>運ぶ 噛む>人 犬>噛む 病院>運ぶ
-   B: 人/が>運ぶ 犬/に>噛む 病院/に>運ぶ
-B1 安いホテルが駅の近くに多い。
-   bunsetsu: 安い→ホテルが  ホテルが→多い。  駅の→近くに  近くに→多い。  多い。→(root)
-   A: ホテル>多い 安い>ホテル 近く>多い 駅>近く
-   B: ホテル/が>多い 近く/に>多い 駅/の>近く
-B2 駅の近くの安い居酒屋とホテルを紹介する。
-   bunsetsu: 駅の→近くの  近くの→居酒屋と  安い→居酒屋と  居酒屋と→紹介する。  ホテルを→紹介する。  紹介する。→(root)
-   A: ホテル>紹介 安い>居酒屋 居酒屋>紹介 近く>居酒屋 駅>近く
-   B: ホテル/を>紹介 居酒屋/と>紹介 近く/の>居酒屋 駅/の>近く
-B3 ホテルは高いが、朝食は安い。
-   bunsetsu: ホテルは→高いが、  高いが、→安い。  朝食は→安い。  安い。→(root)
-   A: ホテル>高い 朝食>安い 高い>安い
-   B: ホテル/は>高い 朝食/は>安い 高い/が>安い
-C1 この薬は頭痛を治す効果がある。
-   bunsetsu: この→薬は  薬は→ある。  頭痛を→治す  治す→効果が  効果が→ある。  ある。→(root)
-   A: この>薬 効果>ある 治す>効果 薬>ある 頭痛>治す
-   B: 効果/が>ある 薬/は>ある 頭痛/を>治す
-C2 頭痛を素早く治す市販薬の選び方を解説する。
-   bunsetsu: 頭痛を→治す  素早く→治す  治す→市販薬の  市販薬の→選び方を  選び方を→解説する。  解説する。→(root)
-   A: 治す>薬 素早い>治す 薬>選び方 選び方>解説 頭痛>治す
-   B: 薬/の>選び方 選び方/を>解説 頭痛/を>治す
-C3 この薬を飲むと頭痛になることがある。
-   bunsetsu: この→薬を  薬を→飲むと  飲むと→なることがある。  頭痛に→なることがある。  なることがある。→(root)
-   A: この>薬 薬>飲む 頭痛>なる 飲む>なる
-   B: 薬/を>飲む 頭痛/に>なる 飲む/と>なる
+   B: 人/が>運ぶ 犬/が>噛む 病院/に>運ぶ
+A5 人が犬に噛まれた。
+   bunsetsu: 人が→噛まれた。  犬に→噛まれた。  噛まれた。→(root)
+   A: 人>噛む 犬>噛む
+   B: 人/が>噛む 犬/に>噛む
+A6 犬と遊んだ人が猫に噛まれた。
+   bunsetsu: 犬と→遊んだ  遊んだ→人が  人が→噛まれた。  猫に→噛まれた。  噛まれた。→(root)
+   A: 人>噛む 犬>遊ぶ 猫>噛む 遊ぶ>人
+   B: 人/が>噛む 犬/と>遊ぶ 猫/に>噛む
+A7 猫が人を噛んだ。
+   bunsetsu: 猫が→噛んだ。  人を→噛んだ。  噛んだ。→(root)
+   A: 人>噛む 猫>噛む
+   B: 人/を>噛む 猫/が>噛む
+A8 犬が吠えた。
+   bunsetsu: 犬が→吠えた。  吠えた。→(root)
+   A: 犬>吠える
+   B: 犬/が>吠える
+B1 駅に近いホテルに泊まった。
+   bunsetsu: 駅に→近い  近い→ホテルに  ホテルに→泊まった。  泊まった。→(root)
+   A: ホテル>泊まる 近い>ホテル 駅>近い
+   B: ホテル/に>泊まる 駅/に>近い
+B2 そのホテルは駅に近い。
+   bunsetsu: その→ホテルは  ホテルは→近い。  駅に→近い。  近い。→(root)
+   A: その>ホテル ホテル>近い 駅>近い
+   B: ホテル/は>近い 駅/に>近い
+B3 駅から遠いが海に近いホテルだ。
+   bunsetsu: 駅から→遠いが  遠いが→近い  海に→近い  近い→ホテルだ。  ホテルだ。→(root)
+   A: 海>近い 近い>ホテル 遠い>近い 駅>遠い
+   B: 海/に>近い 遠い/が>近い 駅/から>遠い
+B4 駅の近くのホテルを探した。
+   bunsetsu: 駅の→近くの  近くの→ホテルを  ホテルを→探した。  探した。→(root)
+   A: ホテル>探す 近く>ホテル 駅>近く
+   B: ホテル/を>探す 近く/の>ホテル 駅/の>近く
+B5 駅に近い公園で遊んだ。
+   bunsetsu: 駅に→近い  近い→公園で  公園で→遊んだ。  遊んだ。→(root)
+   A: 公園>遊ぶ 近い>公園 駅>近い
+   B: 公園/で>遊ぶ 駅/に>近い
+B6 ホテルの朝食がおいしい。
+   bunsetsu: ホテルの→朝食が  朝食が→おいしい。  おいしい。→(root)
+   A: ホテル>朝食 朝食>おいしい
+   B: ホテル/の>朝食 朝食/が>おいしい
+C1 頭痛を治す薬を買った。
+   bunsetsu: 頭痛を→治す  治す→薬を  薬を→買った。  買った。→(root)
+   A: 治す>薬 薬>買う 頭痛>治す
+   B: 薬/を>買う 頭痛/を>治す
+C2 この薬は頭痛を治す。
+   bunsetsu: この→薬は  薬は→治す。  頭痛を→治す。  治す。→(root)
+   A: この>薬 薬>治す 頭痛>治す
+   B: 薬/は>治す 頭痛/を>治す
+C3 薬で頭痛を治した。
+   bunsetsu: 薬で→治した。  頭痛を→治した。  治した。→(root)
+   A: 薬>治す 頭痛>治す
+   B: 薬/で>治す 頭痛/を>治す
 C4 頭痛は治さずに放置した。薬は嫌いだ。
    bunsetsu: 頭痛は→治さずに  治さずに→放置した。  放置した。→(root)  薬は→嫌いだ。  嫌いだ。→(root)
    A: 治す>放置 薬>嫌い 頭痛>治す
    B: 治す/に>放置 薬/は>嫌い 頭痛/は>治す
+C5 この薬を飲むと頭痛になることがある。
+   bunsetsu: この→薬を  薬を→飲むと  飲むと→なることがある。  頭痛に→なることがある。  なることがある。→(root)
+   A: この>薬 薬>飲む 頭痛>なる 飲む>なる
+   B: 薬/を>飲む 頭痛/に>なる 飲む/と>なる
+C6 頭痛に効く薬を探した。
+   bunsetsu: 頭痛に→効く  効く→薬を  薬を→探した。  探した。→(root)
+   A: 効く>薬 薬>探す 頭痛>効く
+   B: 薬/を>探す 頭痛/に>効く
 
 ## Queries
-Q1 犬が人を噛んだ事件
-   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件  事件→(root)
-   words: 犬 人 噛む 事件
-   match: "犬が" OR "人を" OR "噛んだ" OR "事件"
-   A: 人>噛む 噛む>事件 犬>噛む
+Q1 犬が人を噛んだ
+   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→(root)
+   words: 犬 人 噛む
+   A: 人>噛む 犬>噛む
    B: 人/を>噛む 犬/が>噛む
-   by the words    with the pairs
-   1. A3  2.51    1. A3  4.51  人>噛む 犬>噛む
-   2. A4  2.19    2. A1  4.09  犬>噛む 犬/が>噛む
-   3. A1  1.09    3. A4  3.19  犬>噛む
-   4. A2  0.95    4. A2  1.95  犬>噛む
-Q2 駅に近い安いホテル
-   bunsetsu: 駅に→近い  近い→ホテル  安い→ホテル  ホテル→(root)
-   words: 駅 近い 安い ホテル
-   match: "駅に" OR "近い" OR "安い" OR "ホテル"
-   A: 安い>ホテル 近い>ホテル 駅>近い
+   [OR: any of the words] "犬が" OR "人を" OR "噛んだ"
+      1.  1.96  A1 犬が人を噛んだ。
+      2.  1.96  A2 人を犬が噛んだ。
+      3.  1.96  A3 人が犬を噛んだ。
+      4.  1.75  A5 人が犬に噛まれた。
+      5.  1.45  A4 犬が噛んだ人が病院に運ばれた。
+      6.  1.45  A6 犬と遊んだ人が猫に噛まれた。
+      7.  1.30  A7 猫が人を噛んだ。
+      8.  0.74  A8 犬が吠えた。
+   [AND: all the words] "犬が" AND "人を" AND "噛んだ"
+      1.  1.96  A1 犬が人を噛んだ。
+      2.  1.96  A2 人を犬が噛んだ。
+      3.  1.96  A3 人が犬を噛んだ。
+      4.  1.75  A5 人が犬に噛まれた。
+      5.  1.45  A4 犬が噛んだ人が病院に運ばれた。
+      6.  1.45  A6 犬と遊んだ人が猫に噛まれた。
+   [phrase: the words in order, next to each other] "犬が人を噛んだ"
+      1.  2.84  A1 犬が人を噛んだ。
+   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
+      1.  7.96  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      2.  7.96  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      3.  4.45  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
+      4.  4.30  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
+      5.  3.96  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
+      6.  3.75  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
+      7.  2.45  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+      8.  0.74  A8 犬が吠えた。
+   [OR, a pair B: OR, only the documents with a pair B of the query]
+      1.  1.96  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      2.  1.96  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      3.  1.45  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
+      4.  1.30  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
+Q2 駅に近いホテル
+   bunsetsu: 駅に→近い  近い→ホテル  ホテル→(root)
+   words: 駅 近い ホテル
+   A: 近い>ホテル 駅>近い
    B: 駅/に>近い
-   by the words    with the pairs
-   1. B1  3.32    1. B1  4.32  安い>ホテル
-   2. B2  2.89    2. B2  2.89
-   3. B3  2.04    3. B3  2.04
+   [OR: any of the words] "駅に" OR "近い" OR "ホテル"
+      1.  3.74  B2 そのホテルは駅に近い。
+      2.  3.35  B1 駅に近いホテルに泊まった。
+      3.  3.04  B3 駅から遠いが海に近いホテルだ。
+      4.  2.32  B5 駅に近い公園で遊んだ。
+      5.  2.06  B4 駅の近くのホテルを探した。
+      6.  1.15  B6 ホテルの朝食がおいしい。
+   [AND: all the words] "駅に" AND "近い" AND "ホテル"
+      1.  3.74  B2 そのホテルは駅に近い。
+      2.  3.35  B1 駅に近いホテルに泊まった。
+      3.  3.04  B3 駅から遠いが海に近いホテルだ。
+   [phrase: the words in order, next to each other] "駅に近いホテル"
+      1.  2.55  B1 駅に近いホテルに泊まった。
+   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
+      1.  7.35  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
+      2.  6.74  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
+      3.  5.32  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
+      4.  4.04  B3 駅から遠いが海に近いホテルだ。  (近い>ホテル)
+      5.  2.06  B4 駅の近くのホテルを探した。
+      6.  1.15  B6 ホテルの朝食がおいしい。
+   [OR, a pair B: OR, only the documents with a pair B of the query]
+      1.  3.74  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
+      2.  3.35  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
+      3.  2.32  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
 Q3 頭痛を治す薬
    bunsetsu: 頭痛を→治す  治す→薬  薬→(root)
    words: 頭痛 治す 薬
-   match: "頭痛を" OR "治す" OR "薬"
    A: 治す>薬 頭痛>治す
    B: 頭痛/を>治す
-   by the words    with the pairs
-   1. C1  2.04    1. C2  5.67  治す>薬 頭痛>治す 頭痛/を>治す
-   2. C4  1.90    2. C1  5.04  頭痛>治す 頭痛/を>治す
-   3. C2  1.67    3. C4  2.90  頭痛>治す
-   4. C3  1.02    4. C3  1.02
+   [OR: any of the words] "頭痛を" OR "治す" OR "薬"
+      1.  3.22  C2 この薬は頭痛を治す。
+      2.  3.22  C3 薬で頭痛を治した。
+      3.  2.89  C1 頭痛を治す薬を買った。
+      4.  2.40  C4 頭痛は治さずに放置した。薬は嫌いだ。
+      5.  1.60  C6 頭痛に効く薬を探した。
+      6.  1.32  C5 この薬を飲むと頭痛になることがある。
+   [AND: all the words] "頭痛を" AND "治す" AND "薬"
+      1.  3.22  C2 この薬は頭痛を治す。
+      2.  3.22  C3 薬で頭痛を治した。
+      3.  2.89  C1 頭痛を治す薬を買った。
+      4.  2.40  C4 頭痛は治さずに放置した。薬は嫌いだ。
+   [phrase: the words in order, next to each other] "頭痛を治す薬"
+      1.  2.55  C1 頭痛を治す薬を買った。
+   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
+      1.  6.89  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
+      2.  6.22  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
+      3.  6.22  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
+      4.  3.40  C4 頭痛は治さずに放置した。薬は嫌いだ。  (頭痛>治す)
+      5.  1.60  C6 頭痛に効く薬を探した。
+      6.  1.32  C5 この薬を飲むと頭痛になることがある。
+   [OR, a pair B: OR, only the documents with a pair B of the query]
+      1.  3.22  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
+      2.  3.22  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
+      3.  2.89  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
 ```
 
 <!-- end of the output of dependency_pairs -->
 
 How to read it:
 
-- Q3 is the case the pairs are for. C2, 頭痛を素早く治す市販薬の選び方を解説する, is third by the words and first with the pairs `治す>薬`, `頭痛>治す` and `頭痛/を>治す`. C3, この薬を飲むと頭痛になることがある, has the words and none of the pairs.
-- Q1 shows that A does not tell the roles apart. A3, 人が犬を噛むとニュースになる, where a man bites a dog, stays first with the two pairs A `人>噛む` and `犬>噛む`, and no pair B. A1, where a dog bites a passer-by, rises from third to second with `犬>噛む` and `犬/が>噛む`. This is why B weighs more than A.
-- Q2 is a query where the pairs do not help. Only B1 gets a pair, `安い>ホテル`, and it is first by the words already. The query has 近い, an adjective, and the documents have 近く, a noun.
-
-In each ranking, the documents are in the same order as in the example of lindera-tantivy, and the scores are lower. The IDF of `bm25()` of FTS5 is `log((N - n + 0.5) / (n + 0.5))`, for N documents of which n have the word, where Tantivy has `ln(1 + (N - n + 0.5) / (n + 0.5))`, so the constants of the pairs weigh more here. FTS5 floors the IDF at 1e-6 for a word that half of the documents or more have, and no word of these documents is one.
+- OR finds every document with a word of the query, down to A8 犬が吠えた and B6 ホテルの朝食がおいしい.
+- AND drops the documents without a word of the query: A7 and A8, B4 to B6, C5 and C6. It keeps the documents that have every word in another relation: A3, where a man bites a dog, A5 and A6, B3, a hotel near the sea and far from the station, and C4, which does not cure.
+- The phrase finds the text of the query alone: A1, B1 and C1. The same meaning in another word order, A2, B2 and C2, is not a phrase.
+- OR + pairs puts first the documents whose words relate as those of the query: A1 and A2, with the four pairs of Q1, B1, then B2, whose `ホテル>近い` is not the `近い>ホテル` of Q2, and C1, C2 and C3. A3 falls from third to fifth: its pairs are A only, and B tells the subject from the object. This is why B weighs more than A.
+- OR, a pair B keeps the documents in which a word has the particle of the query and the same head: it drops A3, A5, the passive, and C4, whose 頭痛 has は, and keeps A7 and B5, which do not have every word.
 
 The limits, as the output shows them:
 
-- The head word of a compound is its last word: 警察犬 gives 犬 (A2), and 市販薬 gives 薬 (C2).
-- A relative clause and the passive do not give the pair of the subject or the object: 噛まれた人 gives `噛む>人`, and 犬に噛まれた gives `犬/に>噛む` (A4).
-- Negation is not told apart: 頭痛は治さずに gives `頭痛>治す` (C4), which Q3 boosts.
-- Coordination is not either: in 安い居酒屋とホテル, 安い depends on 居酒屋 only (B2).
-- A relation of two steps is not a pair: 駅の近くに多い gives `駅>近く` and `近く>多い` (B1), and no pair of 駅 and 多い.
-- Paraphrases do not match: 通行人 in A1 is not 人 in Q1.
+- The passive gives other pairs: A5 人が犬に噛まれた, the event of Q1, has `犬/に>噛む` and `人/が>噛む`, so OR, a pair B drops it, and OR + pairs puts it below A7 猫が人を噛んだ.
+- The pairs A do not tell negation apart: C4 頭痛は治さずに has `頭痛>治す`, which OR + pairs adds to its score.
+- A pair does not need the other words of the query: B5 駅に近い公園で遊んだ, without ホテル, is above B3, which has every word, with OR + pairs, and A7, without 犬, is above A3.
+- The order that the pairs give depends on how high the words score, and that depends on the engine and on the number of documents. The IDF of `bm25()` of FTS5 is `log((N - n + 0.5) / (n + 0.5))`, for N documents of which n have the word, where Tantivy has `ln(1 + (N - n + 0.5) / (n + 0.5))`. With these documents, Tantivy scores the words higher, and puts A3 above A7 (lindera/lindera-tantivy#125). How much the pairs should weigh is lindera/lindera-tantivy#122.
+- Other words of the same meaning do not match: 近く in B4 is not 近い, and 効く in C6 is not 治す. Only OR finds them.
 - The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
 
 How the extension itself could index the pairs, without a table that the caller fills, is the subject of [Issue #49](https://github.com/lindera/lindera-sqlite/issues/49).
@@ -266,54 +390,19 @@ How the extension itself could index the pairs, without a table that the caller 
 % make dependency-pairs DICTIONARY=unidic
 ```
 
-The configuration for UniDic, [`unidic.yml`](e2e/examples/dependency_pairs/unidic.yml), also keeps 代名詞, 形状詞 and 接尾辞, which UniDic gives a first level of their own to, and which IPADIC tags under the nouns, the verbs and the adjectives. The pairs of the documents are those of IPADIC but in two documents. UniDic cuts 通行人 into 通行 and 人, and 選び方 into 選び and 方, and the head word of a bunsetsu is its last word:
-
-- A1 has `人>噛む` and `人/を>噛む` in place of `通行人>噛む` and `通行人/を>噛む`.
-- C2 has `薬>方`, `方>解説`, `薬/の>方` and `方/を>解説` in place of `薬>選び方`, `選び方>解説`, `薬/の>選び方` and `選び方/を>解説`.
-
-The part of the output on the queries:
+The configuration for UniDic, [`unidic.yml`](e2e/examples/dependency_pairs/unidic.yml), also keeps 代名詞, 形状詞 and 接尾辞, which UniDic gives a first level of their own to, and which IPADIC tags under the nouns, the verbs and the adjectives. With these documents, the output differs from the one with IPADIC in the scores alone: the bunsetsu and the pairs are the same, and each way finds the same documents in the same order. The configuration for IPADIC keeps れる, the passive of 噛まれた and 運ばれた in A4, A5 and A6, and the one for UniDic drops it, so the documents have other lengths, and `bm25()` other scores. Q1 with OR + pairs, for example:
 
 ```text
-## Queries
-Q1 犬が人を噛んだ事件
-   bunsetsu: 犬が→噛んだ  人を→噛んだ  噛んだ→事件  事件→(root)
-   words: 犬 人 噛む 事件
-   match: "犬が" OR "人を" OR "噛んだ" OR "事件"
-   A: 人>噛む 噛む>事件 犬>噛む
-   B: 人/を>噛む 犬/が>噛む
-   by the words    with the pairs
-   1. A3  2.03    1. A1  7.88  人>噛む 犬>噛む 人/を>噛む 犬/が>噛む
-   2. A4  2.03    2. A3  4.03  人>噛む 犬>噛む
-   3. A1  1.88    3. A4  3.03  犬>噛む
-   4. A2  1.01    4. A2  2.01  犬>噛む
-Q2 駅に近い安いホテル
-   bunsetsu: 駅に→近い  近い→安い  安い→ホテル  ホテル→(root)
-   words: 駅 近い 安い ホテル
-   match: "駅に" OR "近い" OR "安い" OR "ホテル"
-   A: 安い>ホテル 近い>安い 駅>近い
-   B: 駅/に>近い
-   by the words    with the pairs
-   1. B1  3.30    1. B1  4.30  安い>ホテル
-   2. B2  2.87    2. B2  2.87
-   3. B3  2.03    3. B3  2.03
-Q3 頭痛を治す薬
-   bunsetsu: 頭痛を→治す  治す→薬  薬→(root)
-   words: 頭痛 治す 薬
-   match: "頭痛を" OR "治す" OR "薬"
-   A: 治す>薬 頭痛>治す
-   B: 頭痛/を>治す
-   by the words    with the pairs
-   1. C1  2.03    1. C2  5.56  治す>薬 頭痛>治す 頭痛/を>治す
-   2. C4  1.88    2. C1  5.03  頭痛>治す 頭痛/を>治す
-   3. C2  1.56    3. C4  2.88  頭痛>治す
-   4. C3  1.01    4. C3  1.01
+   [OR + pairs: OR, plus 1.0 for each pair A and 2.0 for each pair B]
+      1.  7.93  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      2.  7.93  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      3.  4.56  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
+      4.  4.29  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
+      5.  3.93  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
+      6.  3.93  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
+      7.  2.56  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+      8.  0.73  A8 犬が吠えた。
 ```
-
-How it differs from IPADIC:
-
-- In Q1, A1, where a dog bites a passer-by, is first with four of the pairs of the query, as 人 is the head word of 通行人. With IPADIC, A3, where a man bites a dog, stays first.
-- By the words, A3 and A4 have the same score in Q1, and are in the order they were added: the statement orders the documents of the same score by `docs.rowid`.
-- In Q2, 近い depends on 安い rather than on ホテル, so the query has `近い>安い` in place of `近い>ホテル`. B1 still gets `安い>ホテル` only.
 
 Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#with-unidic)).
 
