@@ -87,16 +87,21 @@ pub use crate::common::*;
 /// by the `LINDERA_CONFIG_FILE` environment variable. The configuration file controls
 /// segmentation mode, character filters, and token filters.
 ///
+/// Without `LINDERA_CONFIG_FILE`, Lindera reads its former name, `LINDERA_CONFIG_PATH`, with a
+/// warning, and without either an empty configuration, which names no dictionary and makes no
+/// tokenizer.
+///
 /// # Returns
 ///
 /// - `Ok(Tokenizer)` - Successfully initialized tokenizer
-/// - `Err(c_int)` - Returns [`SQLITE_INTERNAL`] if tokenizer creation fails
+/// - `Err(c_int)` - Returns [`SQLITE_ERROR`] if tokenizer creation fails, as
+///   [`load_tokenizer_from`] does
 ///
 /// # Errors
 ///
 /// This function will return an error if:
-/// - The tokenizer builder cannot be created (e.g., missing or invalid configuration)
-/// - The tokenizer cannot be built from the builder
+/// - The tokenizer builder cannot be created (e.g., a configuration file that cannot be read)
+/// - The tokenizer cannot be built from the builder (e.g., no configuration file at all)
 ///
 /// Error messages are written to stderr for debugging purposes.
 ///
@@ -118,11 +123,11 @@ pub use crate::common::*;
 pub fn load_tokenizer() -> Result<Tokenizer, c_int> {
     let builder = TokenizerBuilder::new().map_err(|e| {
         eprintln!("Failed to create tokenizer builder: {e}");
-        SQLITE_INTERNAL
+        SQLITE_ERROR
     })?;
     let tokenizer = builder.build().map_err(|e| {
         eprintln!("Failed to create tokenizer: {e}");
-        SQLITE_INTERNAL
+        SQLITE_ERROR
     })?;
 
     Ok(tokenizer)
@@ -169,9 +174,9 @@ pub fn load_tokenizer_from(path: &Path) -> Result<Tokenizer, c_int> {
 /// # Errors
 ///
 /// Returns [`SQLITE_ERROR`] for an unknown word, a word given twice, a word without its value,
-/// or a configuration that does not make a tokenizer, and the error of [`load_tokenizer`]
-/// without `config`. FTS5 reports any of them as `error in tokenizer constructor`, so the cause
-/// goes to the standard error.
+/// or a configuration, of `config` or of [`load_tokenizer`] without it, that is missing or does
+/// not make a tokenizer. FTS5 reports any of them as `error in tokenizer constructor`, so the
+/// cause goes to the standard error.
 pub fn tokenizer_from_arguments(arguments: &[&str]) -> Result<Fts5Tokenizer, c_int> {
     let fail = |message: String| {
         eprintln!("lindera_tokenizer: {message}");
