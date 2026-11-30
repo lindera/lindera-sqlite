@@ -8,20 +8,18 @@ publish = false
 
 # This is a package of its own, and not a test of lindera-sqlite: Cargo would unify the features of
 # libsqlite3-sys, and rusqlite does not compile with the `loadable_extension` of lindera-sqlite.
+#
+# The Lindera that the module `pairs` calls itself, to make the dependency pairs for the example
+# `dependency_pairs` and the measurement in `eval/`, is optional: the feature `dependency` adds
+# it. The extension embeds a Lindera of its own, chosen by the features of lindera-sqlite.
 [dependencies]
+lindera = { version = "7.2.0", optional = true }
 rusqlite = { version = "0.43.0", features = ["bundled", "load_extension"] }
 
-# The Lindera that the example `dependency_pairs` calls itself, to make the dependency pairs. Only
-# the example uses it, so it is a dev-dependency, which the tests build too, with no dictionary
-# unless a feature below adds one. The extension embeds a Lindera of its own, chosen by the
-# features of lindera-sqlite.
-[dev-dependencies]
-lindera = "7.2.0"
-
-# The features of the Lindera of the example, which the extension does not see. The example needs
-# `dependency`, and the dictionary and the model it runs with.
+# The features of the Lindera of the module `pairs`, which the extension does not see. The example
+# needs `dependency`, and the dictionary and the model it runs with.
 [features]
-dependency = ["lindera/dependency"] # The token filter `japanese_dependency`
+dependency = ["dep:lindera", "lindera/dependency"] # The token filter `japanese_dependency`
 embed-ipadic = [
     "dependency",
     "lindera/embed-ipadic",

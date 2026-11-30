@@ -143,7 +143,7 @@ The table names the five ways by their headings in the output, which say what ea
 | OR: every document on the subject | `"犬が" OR "人を" OR "噛んだ"` | Those with any of the words |
 | AND: every word, in any relation | `"犬が" AND "人を" AND "噛んだ"` | Those with all of them |
 | Phrase: the text of the query itself | `"犬が人を噛んだ"` | Those with them in the order of the query, next to each other |
-| OR + pairs: the same relations first | As OR | Those of OR, with 1.0 added to the score for each pair A of the query that a document has, and 2.0 for each pair B |
+| OR + pairs: the same relations first | As OR | Those of OR, with 1 added to the score for each pair A of the query that a document has, and 0.05 for each pair B, as measured ([Measuring the weights](#measuring-the-weights)) |
 | OR, a pair B: only the documents where a word has the role of the query | As OR | Those of OR that have a pair B of the query, `人/を>噛む` or `犬/が>噛む`: a word of the query with its particle and its head |
 
 `bm25()` is lower for a better match, hence the minus. FTS5 analyzes each string of a MATCH with the tokenizer of the table, and a base form alone can be analyzed as another word: 嫌い, the base form of 嫌いだ, gives 嫌う when it stands alone. So OR and AND join the bunsetsu of the query as they are written, each in double quotes, and not its words. The phrase is the query whole, in double quotes. A token that the configuration drops, such as a particle, leaves no gap in FTS5, so the phrase 市販の薬 finds 市販薬の. lindera-tantivy keeps the positions of the dropped tokens, and its phrase does not (lindera/lindera-tantivy#125).
@@ -297,14 +297,14 @@ Q1 犬が人を噛んだ
       6.  1.45  A6 犬と遊んだ人が猫に噛まれた。
    [phrase: the text of the query itself] "犬が人を噛んだ"
       1.  2.84  A1 犬が人を噛んだ。
-   [OR + pairs: the same relations first; +1.0 a pair A, +2.0 a pair B]
-      1.  7.96  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      2.  7.96  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      3.  4.45  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
-      4.  4.30  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
-      5.  3.96  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
-      6.  3.75  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
-      7.  2.45  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+   [OR + pairs: the same relations first; +1 a pair A, +0.05 a pair B]
+      1.  4.06  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      2.  4.06  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      3.  3.96  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
+      4.  3.75  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
+      5.  2.50  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
+      6.  2.45  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+      7.  2.35  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
       8.  0.74  A8 犬が吠えた。
    [OR, a pair B: only the documents where a word has the role of the query (人/を>噛む, 犬/が>噛む)]
       1.  1.96  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
@@ -330,11 +330,11 @@ Q2 駅に近いホテル
       3.  3.04  B3 駅から遠いが海に近いホテルだ。
    [phrase: the text of the query itself] "駅に近いホテル"
       1.  2.55  B1 駅に近いホテルに泊まった。
-   [OR + pairs: the same relations first; +1.0 a pair A, +2.0 a pair B]
-      1.  7.35  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
-      2.  6.74  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
-      3.  5.32  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
-      4.  4.04  B3 駅から遠いが海に近いホテルだ。  (近い>ホテル)
+   [OR + pairs: the same relations first; +1 a pair A, +0.05 a pair B]
+      1.  5.40  B1 駅に近いホテルに泊まった。  (近い>ホテル 駅>近い 駅/に>近い)
+      2.  4.79  B2 そのホテルは駅に近い。  (駅>近い 駅/に>近い)
+      3.  4.04  B3 駅から遠いが海に近いホテルだ。  (近い>ホテル)
+      4.  3.37  B5 駅に近い公園で遊んだ。  (駅>近い 駅/に>近い)
       5.  2.06  B4 駅の近くのホテルを探した。
       6.  1.15  B6 ホテルの朝食がおいしい。
    [OR, a pair B: only the documents where a word has the role of the query (駅/に>近い)]
@@ -361,10 +361,10 @@ Q3 頭痛を治す薬
       4.  2.40  C4 頭痛は治さずに放置した。薬は嫌いだ。
    [phrase: the text of the query itself] "頭痛を治す薬"
       1.  2.55  C1 頭痛を治す薬を買った。
-   [OR + pairs: the same relations first; +1.0 a pair A, +2.0 a pair B]
-      1.  6.89  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
-      2.  6.22  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
-      3.  6.22  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
+   [OR + pairs: the same relations first; +1 a pair A, +0.05 a pair B]
+      1.  4.94  C1 頭痛を治す薬を買った。  (治す>薬 頭痛>治す 頭痛/を>治す)
+      2.  4.27  C2 この薬は頭痛を治す。  (頭痛>治す 頭痛/を>治す)
+      3.  4.27  C3 薬で頭痛を治した。  (頭痛>治す 頭痛/を>治す)
       4.  3.40  C4 頭痛は治さずに放置した。薬は嫌いだ。  (頭痛>治す)
       5.  1.60  C6 頭痛に効く薬を探した。
       6.  1.32  C5 この薬を飲むと頭痛になることがある。
@@ -381,19 +381,47 @@ How to read it:
 - OR finds every document with a word of the query, down to A8 犬が吠えた and B6 ホテルの朝食がおいしい.
 - AND drops the documents without a word of the query: A7 and A8, B4 to B6, C5 and C6. It keeps the documents that have every word in another relation: A3, where a man bites a dog, A5 and A6, B3, a hotel near the sea and far from the station, and C4, which does not cure.
 - The phrase finds the text of the query alone: A1, B1 and C1. The same meaning in another word order, A2, B2 and C2, is not a phrase.
-- OR + pairs puts first the documents whose words relate as those of the query: A1 and A2, with the four pairs of Q1, B1, then B2, whose `ホテル>近い` is not the `近い>ホテル` of Q2, and C1, C2 and C3. A3 falls from third to fifth: its pairs are A only, and B tells the subject from the object. This is why B weighs more than A.
+- OR + pairs puts first the documents whose words relate as those of the query: A1 and A2, with the four pairs of Q1, B1, with the three of Q2, then B2, whose `ホテル>近い` is not the `近い>ホテル` of Q2, and C1, C2 and C3. A3, where a man bites a dog, has the two pairs A of Q1 and no pair B, and stays third, 0.10 below A1 and A2: the pairs B tell the subject from the object, but a pair B adds 0.05 alone, the weight measured on JQaRA.
 - OR, a pair B keeps the documents in which a word has the particle of the query and the same head: it drops A3, A5, the passive, and C4, whose 頭痛 has は, and keeps A7 and B5, which do not have every word.
 
 The limits, as the output shows them:
 
-- The passive gives other pairs: A5 人が犬に噛まれた, the event of Q1, has `犬/に>噛む` and `人/が>噛む`, so OR, a pair B drops it, and OR + pairs puts it below A7 猫が人を噛んだ.
+- The passive gives other pairs: A5 人が犬に噛まれた, the event of Q1, has `犬/に>噛む` and `人/が>噛む`, so OR, a pair B drops it, and OR + pairs adds the pairs A of Q1 alone to it, as to A3, where a man bites a dog.
 - The pairs A do not tell negation apart: C4 頭痛は治さずに has `頭痛>治す`, which OR + pairs adds to its score.
-- A pair does not need the other words of the query: B5 駅に近い公園で遊んだ, without ホテル, is above B3, which has every word, with OR + pairs, and A7, without 犬, is above A3.
-- The order that the pairs give depends on how high the words score, and that depends on the engine and on the number of documents. The IDF of `bm25()` of FTS5 is `log((N - n + 0.5) / (n + 0.5))`, for N documents of which n have the word, where Tantivy has `ln(1 + (N - n + 0.5) / (n + 0.5))`. With these documents, Tantivy scores the words higher, and puts A3 above A7 (lindera/lindera-tantivy#125). How much the pairs should weigh is lindera/lindera-tantivy#122.
+- A pair does not need the other words of the query: B5 駅に近い公園で遊んだ, without ホテル, gains 1.05 from its pairs, as B2 does, and A7 猫が人を噛んだ, without 犬, gains 1.05, as A4 does. With these documents, neither comes above a document with every word.
+- The order that the pairs give depends on how high the words score, and that depends on the engine and on the documents. The IDF of `bm25()` of FTS5 is `log((N - n + 0.5) / (n + 0.5))`, for N documents of which n have the word, floored at 1e-6 when n is half of N or more, where Tantivy has `ln(1 + (N - n + 0.5) / (n + 0.5))`. With these documents, Tantivy scores the words higher (lindera/lindera-tantivy#125). The weights here are measured with FTS5 ([Measuring the weights](#measuring-the-weights)), and those of lindera-tantivy, 0.25 for a pair A and 0.5 for a pair B, with Tantivy.
 - Other words of the same meaning do not match: 近く in B4 is not 近い, and 効く in C6 is not 治す. Only OR finds them.
 - The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
 
 The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](#index-dependency-pairs).
+
+### Measuring the weights
+
+The weights of OR + pairs, 1 for a pair A and 0.05 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer, as lindera-tantivy measures its own ([its section "Measuring the weights"](https://github.com/lindera/lindera-tantivy#measuring-the-weights)). The questions of JQaRA come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL), so it is downloaded to run the measurement, and is not in this repository. The program in [`eval/`](eval/src/main.rs), a Cargo project of its own that CI neither builds nor runs, measures them:
+
+- As the evaluator of JQaRA does, it ranks the candidates of each question among themselves, each as its title and its text, in FTS5 tables of their own, with IPADIC: 1,667 questions with 100 candidates each in the split test, and 1,737 with 50 in the split dev.
+- The words and the pairs are those of the example, made by the same code, the module `pairs` of the package e2e: an OR of the bunsetsu of the question, scored by `-bm25()` with the configuration of the example, and the pairs A and B of the question that a candidate has. A candidate that the OR does not find ranks last, as the example does not find it. Candidates of the same score are in the order of a hash of their ID: JQaRA lists the relevant ones near the top.
+- It compares four ways: the words alone; the words plus a constant for each pair, as the example; the words plus the BM25 of the pairs times a weight, from FTS5 tables of the pairs; and the words times 1 plus a weight for each pair.
+- For each way, the weights for the pairs A and B with the best nDCG@10 on dev, each among six values, or eight for the constants, are measured on test. p is that of a paired randomization test of the nDCG@10 of each question against the words alone, with 10,000 rounds.
+
+| Way | Weights | nDCG@10 on dev | nDCG@10 on test | MRR@10 on test | p against the words alone |
+| --- | --- | --- | --- | --- | --- |
+| Words alone | - | 0.6862 | 0.4428 | 0.6858 | - |
+| Words + constant per pair | A 1, B 0.05 | 0.6908 | 0.4479 | 0.6990 | 0.0012 |
+| Words + weight × BM25 of the pairs | A 0.25, B 0 | 0.6898 | 0.4440 | 0.6908 | 0.3835 |
+| Words × (1 + weight per pair) | A 0.25, B 0 | 0.6901 | 0.4483 | 0.7012 | 0.0002 |
+| Words + constant per pair, the former weights of the example | A 1, B 2 | - | 0.4397 | 0.6954 | 0.2425 |
+
+A constant for each pair, the simplest of the ways, raises nDCG@10 on test by 0.0051 over the words alone, and the words times 1 plus a weight for each pair do about as well. The pairs A do it: the pairs B add 0.05 to their pairs A with the constants, and nothing in the other ways. The former weights of the example, 1 and 2, lowered nDCG@10 by 0.0031, which the test does not tell from chance. With Tantivy, lindera-tantivy measures 0.25 for a pair A and 0.5 for a pair B: the engines score the words differently. The candidates of a question of JQaRA are on its subject, and FTS5 floors the IDF of a word that half of them or more have: of the candidates that the words find, 21% on dev and 25% on test score below 0.001 by the words, and among those, only the pairs raise one above another. The words alone give 0.4428, where lindera-tantivy measures 0.4848 with Tantivy. The relevant passages of JQaRA are those with the answer of a question, not those that state the relations of the question, so these numbers tell how much the pairs help to find the answers of quiz questions.
+
+Run it from the root of the repository with the two files of JQaRA, and the extension built with IPADIC. It takes about 30 seconds on a machine with 32 cores, once built:
+
+```shell
+curl -LO https://huggingface.co/datasets/hotchpotch/JQaRA/resolve/main/data/dev-00000-of-00001.parquet
+curl -LO https://huggingface.co/datasets/hotchpotch/JQaRA/resolve/main/data/test-00000-of-00001.parquet
+cargo build --release --features=embed-ipadic
+LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path eval/Cargo.toml -- dev-00000-of-00001.parquet test-00000-of-00001.parquet
+```
 
 ### With UniDic
 
@@ -404,14 +432,14 @@ The extension itself can also index the pairs, without a table that the caller f
 The configuration for UniDic, [`unidic.yml`](e2e/examples/dependency_pairs/unidic.yml), also keeps 代名詞, 形状詞 and 接尾辞, which UniDic gives a first level of their own to, and which IPADIC tags under the nouns, the verbs and the adjectives. With these documents, the output differs from the one with IPADIC in the scores alone: the bunsetsu and the pairs are the same, and each way finds the same documents in the same order. The configuration for IPADIC keeps れる, the passive of 噛まれた and 運ばれた in A4, A5 and A6, and the one for UniDic drops it, so the documents have other lengths, and `bm25()` other scores. Q1 with OR + pairs, for example:
 
 ```text
-   [OR + pairs: the same relations first; +1.0 a pair A, +2.0 a pair B]
-      1.  7.93  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      2.  7.93  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
-      3.  4.56  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
-      4.  4.29  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
-      5.  3.93  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
-      6.  3.93  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
-      7.  2.56  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+   [OR + pairs: the same relations first; +1 a pair A, +0.05 a pair B]
+      1.  4.03  A1 犬が人を噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      2.  4.03  A2 人を犬が噛んだ。  (人>噛む 犬>噛む 人/を>噛む 犬/が>噛む)
+      3.  3.93  A3 人が犬を噛んだ。  (人>噛む 犬>噛む)
+      4.  3.93  A5 人が犬に噛まれた。  (人>噛む 犬>噛む)
+      5.  2.61  A4 犬が噛んだ人が病院に運ばれた。  (犬>噛む 犬/が>噛む)
+      6.  2.56  A6 犬と遊んだ人が猫に噛まれた。  (人>噛む)
+      7.  2.34  A7 猫が人を噛んだ。  (人>噛む 人/を>噛む)
       8.  0.73  A8 犬が吠えた。
 ```
 
@@ -538,6 +566,7 @@ Notes:
 
 - With `query any`, FTS5 takes the tokens of a string as synonyms of one term: for its IDF, it counts the documents with any of them, and a document scores by how many of them it has, whichever they are. An OR of the bunsetsu of the query, as the example above writes it, scores each word with an IDF of its own.
 - The limits of the example hold: the passive (A5 has `犬/に>噛む`), the negation (C4), a pair that raises a document without a word of the query (B5, and A7 above A3), and other words of the same meaning (B4 and C6 have no pair of their queries).
+- The weights of the statement, the pairs once and the pairs with a particle twice, are not measured. Those of the example above are, on JQaRA ([Measuring the weights](#measuring-the-weights)), but as constants for each pair, not as weights of the BM25 of `query any`: lindera/lindera-sqlite#70 is to measure these.
 - The statements and the query give this output with SQLite 3.46.1 and with 3.54.1, the version that rusqlite bundles.
 
 ## Test

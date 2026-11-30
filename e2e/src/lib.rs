@@ -1,6 +1,8 @@
-//! Opens SQLite with the lindera-sqlite extension, for the tests of this package (`tests/`) and
-//! its examples (`examples/`), and holds the documents and the queries that the example
-//! `dependency_pairs` and the test `dependency_pair_indexes` search.
+//! Opens SQLite with the lindera-sqlite extension, for the tests of this package (`tests/`), its
+//! examples (`examples/`) and the measurement in `eval/`, and holds the documents and the queries
+//! that the example `dependency_pairs` and the test `dependency_pair_indexes` search, and how FTS5
+//! queries are written for them. With the feature `dependency`, [`pairs`] makes the dependency
+//! pairs of a text, as the example and the measurement do.
 //!
 //! The extension is the one built from this repository, which `LINDERA_SQLITE_LIB_DIR` names the
 //! directory of, such as `target/debug`.
@@ -10,6 +12,9 @@ use std::env::var_os;
 use std::path::PathBuf;
 
 use rusqlite::Connection;
+
+#[cfg(feature = "dependency")]
+pub mod pairs;
 
 /// Returns the path of the built extension on this platform.
 ///
@@ -93,3 +98,26 @@ pub const QUERIES: [(&str, &str, &str); 3] = [
     ("Q2", "駅に近いホテル", "a hotel that is near the station"),
     ("Q3", "頭痛を治す薬", "a medicine that cures a headache"),
 ];
+
+/// `text` as a string of an FTS5 query, in double quotes.
+///
+/// FTS5 analyzes the string with the tokenizer of the table, as it does the text of a document,
+/// and finds the documents with its words in its order, next to each other: a phrase. A token
+/// that the tokenizer drops, such as a particle, leaves no gap, so 市販の薬 finds 市販薬の.
+pub fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('"', "\"\""))
+}
+
+/// An FTS5 query of `texts`, each [`quoted`], joined by `operator`, ` OR ` or ` AND `.
+///
+/// The example `dependency_pairs` passes the bunsetsu of a query as they are written, and not
+/// its words: a base form alone can be analyzed as another word. 嫌い, the base form of 嫌いだ,
+/// is 嫌う when it stands alone, while 嫌いだ。 gives 嫌い. A string without a word, such as 。,
+/// finds no document.
+pub fn join(texts: &[String], operator: &str) -> String {
+    texts
+        .iter()
+        .map(|text| quoted(text))
+        .collect::<Vec<_>>()
+        .join(operator)
+}

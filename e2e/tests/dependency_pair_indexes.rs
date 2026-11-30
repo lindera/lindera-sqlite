@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use lindera_sqlite_e2e::{DOCUMENTS, QUERIES, open_with_extension};
+use lindera_sqlite_e2e::{DOCUMENTS, QUERIES, open_with_extension, quoted};
 use rusqlite::{Connection, params};
 
 /// The markers of the blocks of the section in `README.md`.
@@ -88,11 +88,6 @@ fn terms(connection: &Connection, table: &str, name: &str) -> Vec<String> {
         .expect("the terms should be read")
         .collect::<Result<_, _>>()
         .expect("each term should be read")
-}
-
-/// The FTS5 query of `text`, as the section writes it: the text whole, in double quotes.
-fn quoted(text: &str) -> String {
-    format!("\"{}\"", text.replace('"', "\"\""))
 }
 
 #[test]
