@@ -132,18 +132,26 @@ const WAYS: [Way; 5] = [
 ];
 
 impl Way {
-    /// The heading of the way in the output.
-    fn label(self) -> String {
+    /// The heading of the way in the output: its name and what it is for, in
+    /// the words of the example of lindera-tantivy. That of [`Way::WithPairB`]
+    /// names the pairs B of the query, `pairs`.
+    fn label(self, pairs: &Pairs) -> String {
         match self {
-            Way::Any => "OR: any of the words".to_string(),
-            Way::All => "AND: all the words".to_string(),
-            Way::Phrase => "phrase: the words in order, next to each other".to_string(),
+            Way::Any => "OR: every document on the subject".to_string(),
+            Way::All => "AND: every word, in any relation".to_string(),
+            Way::Phrase => "phrase: the text of the query itself".to_string(),
             Way::WithPairs => format!(
-                "OR + pairs: OR, plus {WEIGHT_A:.1} for each pair A and {WEIGHT_B:.1} for each pair B"
+                "OR + pairs: the same relations first; +{WEIGHT_A:.1} a pair A, +{WEIGHT_B:.1} a pair B"
             ),
-            Way::WithPairB => {
-                "OR, a pair B: OR, only the documents with a pair B of the query".to_string()
-            }
+            Way::WithPairB => format!(
+                "OR, a pair B: only the documents where a word has the role of the query ({})",
+                pairs
+                    .b
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
         }
     }
 
@@ -435,10 +443,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!();
     println!("## Queries");
-    for (rowid, (name, text)) in (1..).zip(QUERIES) {
+    for (rowid, (name, text, intent)) in (1..).zip(QUERIES) {
         let pairs = pairs(&analyzer, text)?;
         let words = words(&connection, rowid, text)?;
         println!("{name} {text}");
+        println!("   intent: {intent}");
         println!("   bunsetsu: {}", pairs.arcs.join("  "));
         println!("   words: {}", words.join(" "));
         println!("   A: {}", joined(&pairs.a));
@@ -461,9 +470,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         for way in WAYS {
             let query = way.fts5_query(text, &pairs.bunsetsu);
             if way.uses_pairs() {
-                println!("   [{}]", way.label());
+                println!("   [{}]", way.label(&pairs));
             } else {
-                println!("   [{}] {query}", way.label());
+                println!("   [{}] {query}", way.label(&pairs));
             }
             let ranked = rank(&connection, &query, way)?;
             if ranked.is_empty() {
