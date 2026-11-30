@@ -56,7 +56,7 @@ const DOCUMENTS: [(&str, &str); 11] = [
     ("C4", "頭痛は治さずに放置した。薬は嫌いだ。"),
 ];
 
-/// The queries, as a user would type them, without 。 (see [`end_sentence`]).
+/// The queries, as a user would type them: without 。 at the end.
 const QUERIES: [(&str, &str); 3] = [
     ("Q1", "犬が人を噛んだ事件"),
     ("Q2", "駅に近い安いホテル"),
@@ -236,20 +236,6 @@ fn pairs(analyzer: &Tokenizer, text: &str) -> Result<Pairs, Box<dyn Error>> {
     Ok(pairs)
 }
 
-/// Adds 。 to a query that does not end with it.
-///
-/// The chunker of Lindera 7.1.0 joins a noun at the end of a text to the
-/// bunsetsu before it (lindera/lindera#1499): 犬が人を噛んだ事件 has the
-/// bunsetsu 噛んだ事件 and no pair with 噛む, while 犬が人を噛んだ事件。 has
-/// 噛んだ and 事件。. Queries often end with a noun.
-fn end_sentence(query: &str) -> String {
-    if query.ends_with('。') {
-        query.to_string()
-    } else {
-        format!("{query}。")
-    }
-}
-
 /// Joins the pairs of a set with spaces, for the output.
 fn joined<'a>(pairs: impl IntoIterator<Item = &'a String>) -> String {
     pairs
@@ -376,12 +362,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!();
     println!("## Queries");
-    for (rowid, (name, typed)) in (1..).zip(QUERIES) {
-        let query_text = end_sentence(typed);
-        let pairs = pairs(&analyzer, &query_text)?;
-        let words = words(&connection, rowid, &query_text)?;
+    for (rowid, (name, text)) in (1..).zip(QUERIES) {
+        let pairs = pairs(&analyzer, text)?;
+        let words = words(&connection, rowid, text)?;
         let query = any_of(&pairs.bunsetsu);
-        println!("{name} {query_text}");
+        println!("{name} {text}");
         println!("   bunsetsu: {}", pairs.arcs.join("  "));
         println!("   words: {}", words.join(" "));
         println!("   match: {query}");
