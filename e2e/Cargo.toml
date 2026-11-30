@@ -39,6 +39,15 @@ embed-dependency-unidic = [
     "lindera/embed-dependency-unidic",
 ] # Include the model of the filter for UniDic
 
+# Says that the extension under test embeds IPADIC and the model of the dependency filter for it
+# (the features embed-ipadic and embed-dependency-ipadic of lindera-sqlite), which the test
+# dependency_pair_indexes needs. It compiles nothing of Lindera here.
+dependency-pair-indexes = []
+
 [[example]]
 name = "dependency_pairs"
 required-features = ["dependency"]
+
+[[test]]
+name = "dependency_pair_indexes"
+required-features = ["dependency-pair-indexes"]

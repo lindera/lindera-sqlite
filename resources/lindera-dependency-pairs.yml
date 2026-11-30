@@ -1,0 +1,19 @@
+# The dependency pairs of a text, of the form `word`, with IPADIC: `頭痛>治す` for 頭痛を治す. A
+# table of FTS5 names this file with the argument `config` of `tokenize`, next to a table of the
+# words of the same text (see "Index dependency pairs" in README.md). The extension has to be
+# built with the features `embed-ipadic` and `embed-dependency-ipadic`.
+segmenter:
+  mode: "normal"
+  dictionary: "embedded://ipadic"
+  keep_whitespace: false
+
+token_filters:
+  # Groups the tokens into bunsetsu and finds the bunsetsu each depends on. It has to be first.
+  - kind: "japanese_dependency"
+    args:
+      model: "embedded://ipadic"
+  # Replaces the tokens by one for each bunsetsu that depends on another: the base form of its
+  # head word and the one of the bunsetsu it depends on.
+  - kind: "japanese_dependency_pair"
+    args:
+      form: "word"

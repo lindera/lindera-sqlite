@@ -11,8 +11,9 @@ HOSTNAME ?= $(shell hostname)
 TEST_FEATURES := embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
 
 # The features of the package e2e for the Lindera of its example `dependency_pairs` with IPADIC,
-# which check-dependency-pairs runs it with and lint-e2e lints it with.
-E2E_FEATURES := embed-ipadic,embed-dependency-ipadic
+# which check-dependency-pairs runs it with, and for its test `dependency_pair_indexes`, all of
+# which lint-e2e lints it with.
+E2E_FEATURES := embed-ipadic,embed-dependency-ipadic,dependency-pair-indexes
 
 # The dictionary that dependency-pairs runs the example `dependency_pairs` with: ipadic or unidic.
 DICTIONARY ?= ipadic
@@ -68,6 +69,12 @@ dependency-pairs: ## Build the extension and run the example of search with depe
 check-dependency-pairs: ## Compare the output of the example of dependency pairs, with IPADIC, with README.md
 	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo run --quiet --manifest-path e2e/Cargo.toml --example dependency_pairs --features=$(E2E_FEATURES) > target/dependency_pairs.txt
 	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' README.md | diff -u - target/dependency_pairs.txt
+
+# The test runs the statements and the query of the section "Index dependency pairs" of README.md,
+# and compares the output with the one the section shows. The extension has to be built with
+# IPADIC and the dependency filter already, in LINDERA_SQLITE_LIB_DIR.
+check-dependency-pair-indexes: ## Run the statements and the query of "Index dependency pairs" in README.md, and compare the output
+	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo test --manifest-path e2e/Cargo.toml --features=dependency-pair-indexes --test dependency_pair_indexes
 
 bench: ## Run benchmarks
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk

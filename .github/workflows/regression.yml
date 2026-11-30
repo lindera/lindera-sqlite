@@ -121,6 +121,11 @@ jobs:
       - name: Compare the output of the example of dependency pairs with README.md
         run: make check-dependency-pairs LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
 
+      # The statements name the configurations of the pairs, which the extension built above can
+      # load: it embeds IPADIC and the model of the dependency filter for it.
+      - name: Run the statements and the query of the indexes of dependency pairs in README.md
+        run: make check-dependency-pair-indexes LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
+
   # clippy on all targets, with the features of each of the two jobs of tests above, and on the
   # package e2e with its example, and rustdoc, all with warnings as errors. What they check does not
   # depend on the platform, so one platform is enough. The targets of the Makefile hold the

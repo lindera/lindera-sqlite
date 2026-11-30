@@ -23,8 +23,7 @@ use core::ptr::null_mut;
 use libc::{c_char, c_int, c_uchar, c_void};
 
 use crate::common::*;
-use crate::lindera_fts5_tokenize;
-use crate::load_tokenizer;
+use crate::{lindera_fts5_tokenize, tokenizer_from_arguments};
 
 /// Minimum FTS5 API version this extension requires.
 ///
@@ -357,14 +356,17 @@ fn register_lindera_tokenizer(fts5_api: &FTS5API) {
 /// # Parameters
 ///
 /// - `_p_context` - Context pointer (unused)
-/// - `_az_arg` - Tokenizer arguments array (unused - configuration comes from environment)
-/// - `_n_arg` - Number of arguments (unused)
+/// - `az_arg` - The arguments of `tokenize` after the name of the tokenizer, which
+///   [`tokenizer_from_arguments`] reads
+/// - `n_arg` - Number of arguments
 /// - `fts5_tokenizer` - Output pointer to receive the new tokenizer instance
 ///
 /// # Returns
 ///
 /// - [`SQLITE_OK`] - Tokenizer created successfully
-/// - [`SQLITE_INTERNAL`] - Failed to load tokenizer (e.g., missing configuration)
+/// - [`SQLITE_ERROR`] - Wrong arguments, or a configuration file named by `config` that does not
+///   make a tokenizer
+/// - [`SQLITE_INTERNAL`] - Failed to load the tokenizer of `LINDERA_CONFIG_FILE`
 ///
 /// # Memory Management
 ///
@@ -378,13 +380,23 @@ fn register_lindera_tokenizer(fts5_api: &FTS5API) {
 #[unsafe(no_mangle)]
 pub extern "C" fn fts5_create_lindera_tokenizer(
     _p_context: *mut c_void,
-    _az_arg: *const *const c_uchar,
-    _n_arg: c_int,
+    az_arg: *const *const c_uchar,
+    n_arg: c_int,
     fts5_tokenizer: *mut *mut Fts5Tokenizer,
 ) -> c_int {
-    let tokenizer = match load_tokenizer() {
-        Ok(tokenizer) => Box::new(Fts5Tokenizer { tokenizer }),
-        Err(_) => return SQLITE_INTERNAL,
+    let mut arguments = Vec::new();
+    for index in 0..n_arg.max(0) as usize {
+        let argument = unsafe { *az_arg.add(index) };
+        if argument.is_null() {
+            return SQLITE_ERROR;
+        }
+        let argument = unsafe { core::ffi::CStr::from_ptr(argument as *const c_char) };
+        arguments.push(argument.to_string_lossy().into_owned());
+    }
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let tokenizer = match tokenizer_from_arguments(&arguments) {
+        Ok(tokenizer) => Box::new(tokenizer),
+        Err(code) => return code,
     };
     unsafe {
         *fts5_tokenizer = Box::into_raw(tokenizer);
