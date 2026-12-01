@@ -16,13 +16,16 @@ For each query, it ranks the 20 documents by:
 - the reranker, for each model: the same N documents, ordered by the score of a cross-encoder for
   the query and the document.
 
-The bunsetsu and the pairs are made with the Python package of Lindera, as the example makes them
-(e2e/src/pairs.rs), with the IPADIC dictionary and the model of the dependency filter of a release
-of Lindera. The 20 documents of a handmade example show how the ways work, not how well.
+The bunsetsu and the pairs are made with the Python package of Lindera, as the Rust example makes
+them (examples/rust/src/pairs.rs), with the IPADIC dictionary and the model of the dependency filter
+of a release of Lindera. The documents and the queries are those of examples/documents.tsv and
+examples/queries.tsv, which the Rust example reads too. The 20 documents of a handmade example show
+how the ways work, not how well.
 
-Run it with the extension built with IPADIC, and the dictionary and the model of Lindera:
+Run it from the root of the repository, with the extension built with IPADIC, and the dictionary
+and the model of Lindera:
 
-    python compare.py --extension ../../../target/release/liblindera_sqlite.so \
+    python examples/python/compare.py --extension target/release/liblindera_sqlite.so \
         --dictionary lindera-ipadic --model lindera-dependency-ipadic/dependency.model
 """
 
@@ -34,36 +37,28 @@ import lindera
 import sqlite_vec
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
-# The documents and the queries of the example, as in e2e/src/lib.rs.
-DOCUMENTS = [
-    ("A1", "犬が人を噛んだ。"),
-    ("A2", "人を犬が噛んだ。"),
-    ("A3", "人が犬を噛んだ。"),
-    ("A4", "犬が噛んだ人が病院に運ばれた。"),
-    ("A5", "人が犬に噛まれた。"),
-    ("A6", "犬と遊んだ人が猫に噛まれた。"),
-    ("A7", "猫が人を噛んだ。"),
-    ("A8", "犬が吠えた。"),
-    ("B1", "駅に近いホテルに泊まった。"),
-    ("B2", "そのホテルは駅に近い。"),
-    ("B3", "駅から遠いが海に近いホテルだ。"),
-    ("B4", "駅の近くのホテルを探した。"),
-    ("B5", "駅に近い公園で遊んだ。"),
-    ("B6", "ホテルの朝食がおいしい。"),
-    ("C1", "頭痛を治す薬を買った。"),
-    ("C2", "この薬は頭痛を治す。"),
-    ("C3", "薬で頭痛を治した。"),
-    ("C4", "頭痛は治さずに放置した。薬は嫌いだ。"),
-    ("C5", "この薬を飲むと頭痛になることがある。"),
-    ("C6", "頭痛に効く薬を探した。"),
-]
-QUERIES = [
-    ("Q1", "犬が人を噛んだ", "a dog bites a person (the dog is the subject)"),
-    ("Q2", "駅に近いホテル", "a hotel that is near the station"),
-    ("Q3", "頭痛を治す薬", "a medicine that cures a headache"),
-]
+# The directory of the files that both examples read, the Rust one and this one.
+EXAMPLES = Path(__file__).resolve().parent.parent
 
-# The weights of OR + pairs of the example (WEIGHT_A and WEIGHT_B of main.rs).
+
+def rows(path, fields):
+    """The rows of a TSV file of the examples, after its header, each a tuple of `fields` fields."""
+    result = []
+    for line in path.read_text(encoding="utf-8").splitlines()[1:]:
+        if line:
+            row = tuple(line.split("\t"))
+            if len(row) != fields:
+                raise ValueError(f"a row of {fields} fields in {path}: {row}")
+            result.append(row)
+    return result
+
+
+# The documents, with their names, and the queries, with their names and their intents.
+DOCUMENTS = rows(EXAMPLES / "documents.tsv", 2)
+QUERIES = rows(EXAMPLES / "queries.tsv", 3)
+
+# The weights of OR + pairs of the Rust example (WEIGHT_A and WEIGHT_B of
+# examples/rust/src/bin/dependency_pairs.rs).
 WEIGHT_A = 1.0
 WEIGHT_B = 0.05
 
@@ -95,7 +90,7 @@ RERANKER = ("cl-nagoya/ruri-v3-reranker-310m", "bb46934ee9ed09f850b9fcff17501b3e
 PART_OF_SPEECH, BASE_FORM = 0, 6
 
 # The configuration of lindera_tokenizer for the table of the text, that of the example.
-CONFIG = Path(__file__).resolve().parent / "ipadic.yml"
+CONFIG = EXAMPLES / "ipadic.yml"
 
 
 def analyzer(dictionary, model):

@@ -33,8 +33,8 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::PathBuf;
 
-use lindera_sqlite_e2e::pairs::{Pairs, analyzer, pairs};
-use lindera_sqlite_e2e::{DOCUMENTS, QUERIES, join, open_with_extension, quoted};
+use lindera_sqlite_examples::pairs::{Pairs, analyzer, pairs};
+use lindera_sqlite_examples::{documents, join, open_with_extension, queries, quoted};
 use rusqlite::{Connection, params};
 
 /// The boost for each pair A of the query that a document has.
@@ -52,8 +52,8 @@ const WEIGHT_B: f64 = 0.05;
 /// The dictionaries that the example runs with, the first being the default.
 ///
 /// Each is named as in `embedded://<name>`, in the features `embed-<name>` and
-/// `embed-dependency-<name>`, and in `<name>.yml`, the configuration of
-/// `lindera_tokenizer` next to this file.
+/// `embed-dependency-<name>`, and in `examples/<name>.yml`, the configuration
+/// of `lindera_tokenizer` for the examples.
 const DICTIONARIES: [&str; 2] = ["ipadic", "unidic"];
 
 /// The tables: the text of the documents, their pairs, and the queries, whose
@@ -247,8 +247,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The configuration of lindera_tokenizer for the table of the text, which
     // the extension reads from LINDERA_CONFIG_FILE when a table is created.
     let config = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("examples")
-        .join("dependency_pairs")
+        .join("..")
         .join(format!("{name}.yml"));
     // SAFETY: No other thread runs yet, and the extension, which reads the
     // variable, is not loaded yet.
@@ -274,7 +273,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("## Documents");
     let mut document_pairs = BTreeMap::new();
-    for (rowid, (name, body)) in (1..).zip(DOCUMENTS) {
+    for (rowid, (name, body)) in (1..).zip(documents()) {
         let pairs = pairs(&analyzer, body)?;
         println!("{name} {body}");
         println!("   bunsetsu: {}", pairs.arcs.join("  "));
@@ -295,7 +294,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!();
     println!("## Queries");
-    for (rowid, (name, text, intent)) in (1..).zip(QUERIES) {
+    for (rowid, (name, text, intent)) in (1..).zip(queries()) {
         let pairs = pairs(&analyzer, text)?;
         let words = words(&connection, rowid, text)?;
         println!("{name} {text}");

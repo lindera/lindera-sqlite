@@ -1,6 +1,7 @@
 //! The indexes of dependency pairs of the section "Index dependency pairs" of `README.md`: runs
 //! its statements and its query, as they are written there, on the documents and the queries of
-//! the example `dependency_pairs`, and compares the output with the one the section shows.
+//! the examples (`examples/documents.tsv` and `examples/queries.tsv`), and compares the output with
+//! the one the section shows.
 //!
 //! The extension in `LINDERA_SQLITE_LIB_DIR` has to embed IPADIC and the model of the dependency
 //! filter for it (the features `embed-ipadic` and `embed-dependency-ipadic`), which the feature
@@ -10,7 +11,8 @@
 
 use std::path::Path;
 
-use lindera_sqlite_e2e::{DOCUMENTS, QUERIES, open_with_extension, quoted};
+use lindera_sqlite_e2e::open_with_extension;
+use lindera_sqlite_examples::{documents, queries, quoted};
 use rusqlite::{Connection, params};
 
 /// The markers of the blocks of the section in `README.md`.
@@ -59,7 +61,7 @@ fn database(readme: &str) -> Connection {
     connection
         .execute_batch(&block(readme, STATEMENTS))
         .expect("the statements of README.md should run");
-    for (name, text) in DOCUMENTS {
+    for (name, text) in documents() {
         connection
             .execute(
                 "INSERT INTO docs (name, text) VALUES (?1, ?2)",
@@ -111,7 +113,7 @@ fn it_finds_the_documents_as_readme_shows() {
         .prepare(&block(&readme, QUERY))
         .expect("the query of README.md should prepare");
     let mut output = Vec::new();
-    for (name, text, _) in QUERIES {
+    for (name, text, _) in queries() {
         output.push(format!("{name} {text}"));
         let rows = statement
             .query_map([quoted(text)], |row| {

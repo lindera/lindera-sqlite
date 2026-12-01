@@ -10,10 +10,14 @@ HOSTNAME ?= $(shell hostname)
 # filter, which test-features runs and lint-features lints.
 TEST_FEATURES := embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
 
-# The features of the package e2e for the Lindera of its example `dependency_pairs` with IPADIC,
-# which check-dependency-pairs runs it with, and for its test `dependency_pair_indexes`, all of
-# which lint-e2e lints it with.
-E2E_FEATURES := embed-ipadic,embed-dependency-ipadic,dependency-pair-indexes
+# The features of the package e2e for its test `dependency_pair_indexes`, which lint-e2e lints it
+# with.
+E2E_FEATURES := dependency-pair-indexes
+
+# The features of the package of the examples in Rust for the Lindera of its example
+# `dependency_pairs` with IPADIC, which check-dependency-pairs runs it with and lint-examples lints
+# it with.
+EXAMPLES_FEATURES := embed-ipadic,embed-dependency-ipadic
 
 # The dictionary that dependency-pairs runs the example `dependency_pairs` with: ipadic or unidic.
 DICTIONARY ?= ipadic
@@ -27,6 +31,7 @@ clean: ## Clean the project
 format: ## Format the code
 	cargo fmt
 	cargo fmt --manifest-path e2e/Cargo.toml
+	cargo fmt --manifest-path examples/rust/Cargo.toml
 
 lint: ## Run clippy on all targets, with warnings as errors
 	cargo clippy --all-targets --features=embed-cjk -- -D warnings
@@ -34,8 +39,11 @@ lint: ## Run clippy on all targets, with warnings as errors
 lint-features: ## Run clippy on all targets with the features of test-features, with warnings as errors
 	cargo clippy --all-targets --features=$(TEST_FEATURES) -- -D warnings
 
-lint-e2e: ## Run clippy on all targets of the package e2e, with its example, with warnings as errors
+lint-e2e: ## Run clippy on all targets of the package e2e, with warnings as errors
 	cargo clippy --manifest-path e2e/Cargo.toml --all-targets --features=$(E2E_FEATURES) -- -D warnings
+
+lint-examples: ## Run clippy on all targets of the examples in Rust, with warnings as errors
+	cargo clippy --manifest-path examples/rust/Cargo.toml --all-targets --features=$(EXAMPLES_FEATURES) -- -D warnings
 
 # rustdoc runs twice. The first pass documents the public items only, as docs.rs publishes them,
 # and fails on a public item that links to a private one. The second adds the private items, whose
@@ -60,14 +68,17 @@ e2e: ## Load the extension into SQLite and test it
 	cargo build --features=embed-cjk
 	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml
 
+test-examples: ## Run the tests of the library of the examples in Rust
+	cargo test --manifest-path examples/rust/Cargo.toml
+
 dependency-pairs: ## Build the extension and run the example of search with dependency pairs (DICTIONARY=ipadic or unidic)
 	cargo build --features=embed-$(DICTIONARY)
-	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --manifest-path e2e/Cargo.toml --example dependency_pairs --features=embed-$(DICTIONARY),embed-dependency-$(DICTIONARY) -- $(DICTIONARY)
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=embed-$(DICTIONARY),embed-dependency-$(DICTIONARY) -- $(DICTIONARY)
 
 # README.md shows the output of the example with IPADIC in the code block between two markers,
 # which awk prints. The extension has to be built with IPADIC already, in LINDERA_SQLITE_LIB_DIR.
 check-dependency-pairs: ## Compare the output of the example of dependency pairs, with IPADIC, with README.md
-	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo run --quiet --manifest-path e2e/Cargo.toml --example dependency_pairs --features=$(E2E_FEATURES) > target/dependency_pairs.txt
+	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo run --quiet --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=$(EXAMPLES_FEATURES) > target/dependency_pairs.txt
 	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' README.md | diff -u - target/dependency_pairs.txt
 
 # The test runs the statements and the query of the section "Index dependency pairs" of README.md,
