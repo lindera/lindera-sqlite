@@ -55,11 +55,7 @@ When building from source, use the config in `resources/` matching the feature y
 
 The former name of the variable, `LINDERA_CONFIG_PATH`, still works with Lindera 7, which prints a deprecation warning on standard error; Lindera 8 removes it.
 
-A table whose `tokenize` has no argument `config` reads the file of the variable whenever a process opens it, to create it or to query it. Without the variable, such a table can be neither created nor queried: the statement fails with `error in tokenizer constructor` (`SQLITE_ERROR`), and the cause goes to the standard error of the process. Every process that opens the database has to name the same file, or a query is analyzed otherwise than the index was. The argument `config` keeps the file in the schema of the table instead (see [Index dependency pairs](#index-dependency-pairs)):
-
-```sql
-sqlite> CREATE VIRTUAL TABLE example USING fts5(content, tokenize = "lindera_tokenizer config 'resources/lindera.yml'");
-```
+A table whose `tokenize` has no argument `config` reads the file of the variable whenever a process opens it, to create it or to query it. Without the variable, such a table can be neither created nor queried: the statement fails with `error in tokenizer constructor` (`SQLITE_ERROR`), and the cause goes to the standard error of the process. Every process that opens the database has to name the same file, or a query is analyzed otherwise than the index was. The argument `config` of `tokenize` keeps the file in the schema of the table instead: see [Create table using FTS5 with Lindera tokenizer](#create-table-using-fts5-with-lindera-tokenizer).
 
 ## Then start SQLite
 
@@ -77,9 +73,26 @@ The extension needs SQLite 3.20.0 or later, with FTS5, and refuses to load into 
 
 ## Create table using FTS5 with Lindera tokenizer
 
+With the configuration file that `LINDERA_CONFIG_FILE` names:
+
 ```sql
 sqlite> CREATE VIRTUAL TABLE example USING fts5(content, tokenize='lindera_tokenizer');
 ```
+
+Or with a configuration file of the table's own, which needs no variable:
+
+```sql
+sqlite> CREATE VIRTUAL TABLE example USING fts5(content, tokenize = "lindera_tokenizer config 'resources/lindera.yml'");
+```
+
+The value of `tokenize` is the name of the tokenizer, followed by its arguments:
+
+| Argument | What it does |
+| --- | --- |
+| `config <path>` | The configuration file of the table, read from the working directory of the process when the path is relative. Without it, the file that `LINDERA_CONFIG_FILE` names |
+| `query any` | A string of a query finds the documents with any of its tokens, in place of the phrase of them: its tokens go to one position, as synonyms of one another (see [Index dependency pairs](#index-dependency-pairs)) |
+
+The value of `tokenize` is kept in the schema of the database, so a table is analyzed with the same configuration whenever it is opened, and a relative path has to hold from the working directory of every process that opens it. A wrong argument, or a configuration that does not load, fails `CREATE VIRTUAL TABLE` with `error in tokenizer constructor`: the cause goes to the standard error of the process.
 
 ## Insert data
 
@@ -664,14 +677,7 @@ The models are under their own licenses, MIT for multilingual-e5-base and Apache
 
 ## Index dependency pairs
 
-The example above makes the pairs itself, and keeps them in a plain table. The extension can also index them, in a table of FTS5 for each form of the pairs, next to a table of the words of the same text, as a schema of Tantivy gives each field an analyzer. Two arguments of `tokenize`, after the name of the tokenizer, make that possible:
-
-| Argument | What it does |
-| --- | --- |
-| `config <path>` | The configuration file of the table, read from the working directory of the process when the path is relative. Without it, the file that `LINDERA_CONFIG_FILE` names |
-| `query any` | A string of a query finds the documents with any of its tokens, in place of the phrase of them: its tokens go to one position, as synonyms of one another |
-
-The value of `tokenize` is kept in the schema of the database, so a table is analyzed with the same configuration whenever it is opened, and a relative path has to hold from the working directory of every process that opens it. A wrong argument, or a configuration that does not load, fails `CREATE VIRTUAL TABLE` with `error in tokenizer constructor`: the cause goes to the standard error of the process.
+The example above makes the pairs itself, and keeps them in a plain table. The extension can also index them, in a table of FTS5 for each form of the pairs, next to a table of the words of the same text, as a schema of Tantivy gives each field an analyzer. Two arguments of `tokenize` make that possible ([Create table using FTS5 with Lindera tokenizer](#create-table-using-fts5-with-lindera-tokenizer)): `config`, which gives each table a configuration file of its own, and `query any`, with which a string of a query finds the documents with any of its tokens.
 
 Two configurations make the pairs with IPADIC: [`resources/lindera-dependency-pairs.yml`](resources/lindera-dependency-pairs.yml), whose pairs are of the form `頭痛>治す`, and [`resources/lindera-dependency-pairs-particle.yml`](resources/lindera-dependency-pairs-particle.yml), whose pairs are of the form `頭痛/を>治す`. Each puts the token filter `japanese_dependency_pair` after `japanese_dependency`, so the extension has to be built with the dependency filter and its model for IPADIC. The archives of the releases are built without them.
 
