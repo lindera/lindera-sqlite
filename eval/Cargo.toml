@@ -6,14 +6,14 @@ description = "Measures the ways to rank with the dependency pairs of the exampl
 license = "MIT"
 publish = false
 
-# A project of its own, out of the packages lindera-sqlite and e2e: its dependency on parquet does
-# not reach their builds and their tests. It makes the pairs and the queries of the words with the
-# code of the example, in the library of the package e2e, and loads the extension built from this
-# repository, which LINDERA_SQLITE_LIB_DIR names the directory of.
+# A project of its own, out of the packages lindera-sqlite and of the examples: its dependency on
+# parquet does not reach their builds and their tests. It makes the pairs and the queries of the
+# words with the code of the examples, in the library of the package in examples/rust, and loads
+# the extension built from this repository, which LINDERA_SQLITE_LIB_DIR names the directory of.
 [workspace]
 
 [dependencies]
-lindera-sqlite-e2e = { path = "../e2e", features = [
+lindera-sqlite-examples = { path = "../examples/rust", features = [
     "embed-ipadic",
     "embed-dependency-ipadic",
 ] }

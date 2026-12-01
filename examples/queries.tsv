@@ -1,0 +1,4 @@
+name	text	intent
+Q1	犬が人を噛んだ	a dog bites a person (the dog is the subject)
+Q2	駅に近いホテル	a hotel that is near the station
+Q3	頭痛を治す薬	a medicine that cures a headache

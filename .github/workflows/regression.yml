@@ -32,9 +32,12 @@ jobs:
       - name: Check format
         run: cargo fmt --all -- --check
 
-      # `e2e` is a package of its own, which `cargo fmt --all` does not cover.
-      - name: Check format of the end-to-end test
+      # `e2e` and `examples/rust` are packages of their own, which `cargo fmt --all` does not cover.
+      - name: Check format of the end-to-end tests
         run: cargo fmt --manifest-path e2e/Cargo.toml -- --check
+
+      - name: Check format of the examples in Rust
+        run: cargo fmt --manifest-path examples/rust/Cargo.toml -- --check
 
   test:
     name: Test
@@ -86,9 +89,9 @@ jobs:
         run: cargo test --manifest-path e2e/Cargo.toml
 
   # The tests of the configurations of the other dictionaries, and of the dependency filter, are
-  # behind the features they need, and so is the example of search with dependency pairs, whose
-  # output README.md shows. What they check does not depend on the platform, and the job above
-  # checks the extension itself on every platform, so one platform is enough.
+  # behind the features they need, and so is the example of search with dependency pairs in
+  # examples/rust, whose output README.md shows. What they check does not depend on the platform,
+  # and the job above checks the extension itself on every platform, so one platform is enough.
   test-features:
     name: Test features
     needs: [format]
@@ -117,6 +120,9 @@ jobs:
       - name: Build extension
         run: cargo build --target "${{ matrix.platform.target }}" --features=embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
 
+      - name: Run the tests of the library of the examples in Rust
+        run: make test-examples
+
       # The example sets LINDERA_CONFIG_FILE itself, to its configuration for IPADIC.
       - name: Compare the output of the example of dependency pairs with README.md
         run: make check-dependency-pairs LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
@@ -126,8 +132,8 @@ jobs:
       - name: Run the statements and the query of the indexes of dependency pairs in README.md
         run: make check-dependency-pair-indexes LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
 
-  # clippy on all targets, with the features of each of the two jobs of tests above, and on the
-  # package e2e with its example, and rustdoc, all with warnings as errors. What they check does not
+  # clippy on all targets, with the features of each of the two jobs of tests above, on the
+  # package e2e, and on the examples in Rust, and rustdoc, all with warnings as errors. What they check does not
   # depend on the platform, so one platform is enough. The targets of the Makefile hold the
   # commands, so that they run the same locally.
   lint:
@@ -155,8 +161,11 @@ jobs:
       - name: Run clippy with the features of the tests of the configurations
         run: make lint-features
 
-      - name: Run clippy on the end-to-end test and the example of dependency pairs
+      - name: Run clippy on the end-to-end tests
         run: make lint-e2e
+
+      - name: Run clippy on the examples in Rust
+        run: make lint-examples
 
       - name: Check documentation
         run: make check-docs

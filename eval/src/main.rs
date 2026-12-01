@@ -1,5 +1,5 @@
-//! Measures the ways to rank with the dependency pairs of the example `dependency_pairs` of the
-//! package e2e on JQaRA (<https://huggingface.co/datasets/hotchpotch/JQaRA>), with FTS5, to
+//! Measures the ways to rank with the dependency pairs of the example `dependency_pairs` in
+//! `examples/rust` on JQaRA (<https://huggingface.co/datasets/hotchpotch/JQaRA>), with FTS5, to
 //! choose their weights. It measures as the program in `eval/` of lindera-tantivy does, with the
 //! index of FTS5 in place of the one of Tantivy.
 //!
@@ -12,10 +12,10 @@
 //! The words and the pairs are those of the example, with IPADIC:
 //!
 //! - The words: the table `docs`, in FTS5 with `lindera_tokenizer` and the configuration of the
-//!   example, `e2e/examples/dependency_pairs/ipadic.yml`. The query is an OR of the bunsetsu of
+//!   examples, `examples/ipadic.yml`. The query is an OR of the bunsetsu of
 //!   the question, each in double quotes, as the way OR of the example, and the score of the
 //!   words of a candidate is its `-bm25(docs)`.
-//! - The pairs A and B of each text, which `lindera_sqlite_e2e::pairs` makes as the example
+//! - The pairs A and B of each text, which `lindera_sqlite_examples::pairs` makes as the example
 //!   does. A candidate has the numbers of the pairs A and B of its question that it has, each
 //!   pair once, as the table `doc_pairs` of the example counts them, and the BM25 of these pairs
 //!   in `pairs_a` and `pairs_b`, FTS5 tables of the pairs, each pair as one token: its FNV-1a
@@ -63,8 +63,8 @@ use std::fs::File;
 use std::path::Path;
 use std::time::Instant;
 
-use lindera_sqlite_e2e::pairs::{Pairs, Tokenizer, analyzer, pairs};
-use lindera_sqlite_e2e::{extension_path, join, open_with_extension, quoted};
+use lindera_sqlite_examples::pairs::{Pairs, Tokenizer, analyzer, pairs};
+use lindera_sqlite_examples::{extension_path, join, open_with_extension, quoted};
 use parquet::file::reader::{FileReader, SerializedFileReader};
 use parquet::record::Field as ParquetField;
 use rusqlite::{Connection, params};
@@ -85,11 +85,8 @@ const FORMER: Way = Way::Constant(1.0, 2.0);
 /// and the pairs with a particle twice.
 const SECTION_FORMER: Way = Way::Section(1.0, 2.0);
 
-/// The configuration of `lindera_tokenizer` for the table of the text: that of the example.
-const CONFIG: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../e2e/examples/dependency_pairs/ipadic.yml"
-);
+/// The configuration of `lindera_tokenizer` for the table of the text: that of the examples.
+const CONFIG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/ipadic.yml");
 
 /// The tables of the section "Index dependency pairs", each with its configuration in
 /// `resources/`: the words, the pairs, and the pairs with a particle.
@@ -721,7 +718,7 @@ fn print_table(
 mod tests {
     use super::*;
 
-    use lindera_sqlite_e2e::{DOCUMENTS, QUERIES};
+    use lindera_sqlite_examples::{documents, queries};
 
     #[test]
     fn test_ndcg_at_10() {
@@ -894,9 +891,10 @@ mod tests {
     /// extension, built with IPADIC and its model of dependencies, in `LINDERA_SQLITE_LIB_DIR`.
     #[test]
     fn test_features_agree_with_the_example() {
+        let documents = documents();
         let question = Question {
-            text: QUERIES[0].1.to_string(),
-            candidates: DOCUMENTS
+            text: queries()[0].1.to_string(),
+            candidates: documents
                 .iter()
                 .map(|(name, text)| Candidate {
                     row_id: name.to_string(),
@@ -909,7 +907,7 @@ mod tests {
         let connection = connect().unwrap();
         let scored = score_question(&analyzer, &connection, &question).unwrap();
         let of = |name: &str| {
-            let position = DOCUMENTS.iter().position(|(n, _)| *n == name).unwrap();
+            let position = documents.iter().position(|(n, _)| *n == name).unwrap();
             scored.features[position]
         };
         let rounded = |value: f64| (value * 100.0).round() / 100.0;

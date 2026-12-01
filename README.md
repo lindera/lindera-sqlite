@@ -142,12 +142,12 @@ The filter adds, removes and rewrites no token, and FTS5 receives only the text 
 
 ## Search with dependency pairs
 
-[`e2e/examples/dependency_pairs/main.rs`](e2e/examples/dependency_pairs/main.rs) uses the filter in search, and compares five ways to query the same index, three with the words alone and two with the pairs. [lindera-tantivy](https://github.com/lindera/lindera-tantivy/blob/main/examples/dependency_pairs.rs) has an example of the same kind. The dependencies cannot reach an index through `lindera_tokenizer`, so the example calls Lindera itself to make pairs of words from the dependencies, and keeps them in a table of their own. It runs with IPADIC, and with UniDic when its first argument is `unidic` ([With UniDic](#with-unidic)). Its tables are:
+[`examples/rust/src/bin/dependency_pairs.rs`](examples/rust/src/bin/dependency_pairs.rs) uses the filter in search, and compares five ways to query the same index, three with the words alone and two with the pairs. [lindera-tantivy](https://github.com/lindera/lindera-tantivy/blob/main/examples/dependency_pairs.rs) has an example of the same kind. The dependencies cannot reach an index through `lindera_tokenizer`, so the example calls Lindera itself to make pairs of words from the dependencies, and keeps them in a table of their own. It runs with IPADIC, and with UniDic when its first argument is `unidic` ([With UniDic](#with-unidic)). Its tables are:
 
-- `docs`: the text, in FTS5 with `lindera_tokenizer`. Before it loads the extension, the example sets `LINDERA_CONFIG_FILE` to [`e2e/examples/dependency_pairs/ipadic.yml`](e2e/examples/dependency_pairs/ipadic.yml), which keeps the base forms of the nouns, the verbs and the adjectives.
+- `docs`: the text, in FTS5 with `lindera_tokenizer`. Before it loads the extension, the example sets `LINDERA_CONFIG_FILE` to [`examples/ipadic.yml`](examples/ipadic.yml), which keeps the base forms of the nouns, the verbs and the adjectives.
 - `doc_pairs`: the pairs of each document, one per row, in a plain table. Each bunsetsu that depends on another gives A, `<word>><head word>`, and B, `<word>/<particle>><head word>`, from the base form of the head word of each bunsetsu and the particle of the first one: 頭痛を治す gives `頭痛>治す` and `頭痛/を>治す`.
 
-The 20 documents are in a group for each query, and the output gives what each query looks for on its line `intent`: A for Q1 犬が人を噛んだ, a dog that bites a person, the dog being the subject; B for Q2 駅に近いホテル, a hotel that is near the station; and C for Q3 頭痛を治す薬, a medicine that cures a headache. A group has the text of its query, the same meaning in other words, and the words of the query in other relations, or some of them, so that the ways find different documents. The groups are on different subjects, so that each word of a query is in less than half of the documents: FTS5 floors at 1e-6 the IDF of a word that half of them or more have, and such a word would weigh nothing.
+The 20 documents and the 3 queries are in [`examples/documents.tsv`](examples/documents.tsv) and [`examples/queries.tsv`](examples/queries.tsv), which the examples in Rust and in Python both read. The documents are in a group for each query, and the output gives what each query looks for on its line `intent`: A for Q1 犬が人を噛んだ, a dog that bites a person, the dog being the subject; B for Q2 駅に近いホテル, a hotel that is near the station; and C for Q3 頭痛を治す薬, a medicine that cures a headache. A group has the text of its query, the same meaning in other words, and the words of the query in other relations, or some of them, so that the ways find different documents. The groups are on different subjects, so that each word of a query is in less than half of the documents: FTS5 floors at 1e-6 the IDF of a word that half of them or more have, and such a word would weigh nothing.
 
 The table names the five ways by their headings in the output, which say what each is for, and gives their FTS5 queries of Q1. Each way scores a document by `-bm25(docs)`, and orders the documents of the same score as they were added:
 
@@ -194,7 +194,7 @@ AND EXISTS (
 
 OR, AND and the phrase take the same statement, ordered by `by_words`.
 
-Run it with IPADIC. The target builds the extension with `embed-ipadic`, and the example with the features `embed-ipadic` and `embed-dependency-ipadic` of the package `e2e`:
+Run it with IPADIC. The target builds the extension with `embed-ipadic`, and the example with the features `embed-ipadic` and `embed-dependency-ipadic` of its package, `examples/rust`:
 
 ```sh
 % make dependency-pairs
@@ -413,7 +413,7 @@ The extension itself can also index the pairs, without a table that the caller f
 The weights of OR + pairs, 1 for a pair A and 0.05 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer, as lindera-tantivy measures its own ([its section "Measuring the weights"](https://github.com/lindera/lindera-tantivy#measuring-the-weights)). The questions of JQaRA come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL), so it is downloaded to run the measurement, and is not in this repository. The program in [`eval/`](eval/src/main.rs), a Cargo project of its own that CI neither builds nor runs, measures them:
 
 - As the evaluator of JQaRA does, it ranks the candidates of each question among themselves, each as its title and its text, in FTS5 tables of their own, with IPADIC: 1,667 questions with 100 candidates each in the split test, and 1,737 with 50 in the split dev.
-- The words and the pairs are those of the example, made by the same code, the module `pairs` of the package e2e: an OR of the bunsetsu of the question, scored by `-bm25()` with the configuration of the example, and the pairs A and B of the question that a candidate has. A candidate that the OR does not find ranks last, as the example does not find it. Candidates of the same score are in the order of a hash of their ID: JQaRA lists the relevant ones near the top.
+- The words and the pairs are those of the example, made by the same code, the module `pairs` of the package of the examples, `examples/rust`: an OR of the bunsetsu of the question, scored by `-bm25()` with the configuration of the example, and the pairs A and B of the question that a candidate has. A candidate that the OR does not find ranks last, as the example does not find it. Candidates of the same score are in the order of a hash of their ID: JQaRA lists the relevant ones near the top.
 - It compares four ways: the words alone; the words plus a constant for each pair, as the example; the words plus the BM25 of the pairs times a weight, from FTS5 tables of the pairs; and the words times 1 plus a weight for each pair.
 - For each way, the weights for the pairs A and B with the best nDCG@10 on dev, each among six values, or eight for the constants, are measured on test. p is that of a paired randomization test of the nDCG@10 of each question against the words alone, with 10,000 rounds.
 
@@ -452,7 +452,7 @@ LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path e
 % make dependency-pairs DICTIONARY=unidic
 ```
 
-The configuration for UniDic, [`unidic.yml`](e2e/examples/dependency_pairs/unidic.yml), also keeps 代名詞, 形状詞 and 接尾辞, which UniDic gives a first level of their own to, and which IPADIC tags under the nouns, the verbs and the adjectives. With these documents, the output differs from the one with IPADIC in the scores alone: the bunsetsu and the pairs are the same, and each way finds the same documents in the same order. The configuration for IPADIC keeps れる, the passive of 噛まれた and 運ばれた in A4, A5 and A6, and the one for UniDic drops it, so the documents have other lengths, and `bm25()` other scores. Q1 with OR + pairs, for example:
+The configuration for UniDic, [`examples/unidic.yml`](examples/unidic.yml), also keeps 代名詞, 形状詞 and 接尾辞, which UniDic gives a first level of their own to, and which IPADIC tags under the nouns, the verbs and the adjectives. With these documents, the output differs from the one with IPADIC in the scores alone: the bunsetsu and the pairs are the same, and each way finds the same documents in the same order. The configuration for IPADIC keeps れる, the passive of 噛まれた and 運ばれた in A4, A5 and A6, and the one for UniDic drops it, so the documents have other lengths, and `bm25()` other scores. Q1 with OR + pairs, for example:
 
 ```text
    [OR + pairs: the same relations first; +1 a pair A, +0.05 a pair B]
@@ -470,7 +470,7 @@ Finding the bunsetsu from the morphemes, the model for `unidic` gives the right 
 
 ### Compare with vector search
 
-[`e2e/examples/dependency_pairs/compare.py`](e2e/examples/dependency_pairs/compare.py) searches the same documents for the same queries by vector search too, on SQLite, and puts the ways side by side. Its 20 documents are handmade to show how the ways work, not how well, which [Measuring the weights](#measuring-the-weights) measures for the words and the pairs. CI does not run it.
+[`examples/python/compare.py`](examples/python/compare.py) searches the same documents for the same queries by vector search too, on SQLite, and puts the ways side by side. Its 20 documents are handmade to show how the ways work, not how well, which [Measuring the weights](#measuring-the-weights) measures for the words and the pairs. CI does not run it.
 
 For each query, and for each of the embedding models [intfloat/multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base) and [cl-nagoya/ruri-v3-310m](https://huggingface.co/cl-nagoya/ruri-v3-310m), it ranks the documents by:
 
@@ -488,13 +488,13 @@ The script makes the bunsetsu and the pairs with the Python package of Lindera, 
 ```shell
 python3 -m venv .venv
 .venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-.venv/bin/pip install -r e2e/examples/dependency_pairs/requirements.txt
+.venv/bin/pip install -r examples/python/requirements.txt
 curl -LO https://github.com/lindera/lindera/releases/download/v7.2.0/lindera-ipadic-7.2.0.zip
 curl -LO https://github.com/lindera/lindera/releases/download/v7.2.0/lindera-dependency-ipadic-7.2.0.zip
 unzip lindera-ipadic-7.2.0.zip
 unzip lindera-dependency-ipadic-7.2.0.zip
 cargo build --release --features=embed-ipadic
-.venv/bin/python e2e/examples/dependency_pairs/compare.py --extension target/release/liblindera_sqlite.so --dictionary lindera-ipadic --model lindera-dependency-ipadic/dependency.model
+.venv/bin/python examples/python/compare.py --extension target/release/liblindera_sqlite.so --dictionary lindera-ipadic --model lindera-dependency-ipadic/dependency.model
 ```
 
 The first run downloads the three models, about 3.5 GB, at the revisions that the script names. It prints:
@@ -807,6 +807,12 @@ The tests of the UniDic and JUMAN configurations and of the dependency filter ar
 % make test-features
 ```
 
+Run the tests of the library of the examples in Rust, which reads their documents and queries:
+
+```sh
+% make test-examples
+```
+
 Compare the output of the example of [Search with dependency pairs](#search-with-dependency-pairs), with IPADIC, with the one above. The extension in `target/debug` has to be built with `embed-ipadic`, as `make dependency-pairs` builds it:
 
 ```sh
@@ -822,11 +828,12 @@ Run the statements and the query of [Index dependency pairs](#index-dependency-p
 
 ## Lint
 
-Run clippy on all targets, with the features of `make test` and then with those of `make test-features`, and on the package `e2e` with its example, and check the documentation with rustdoc, all with warnings as errors, as CI does:
+Run clippy on all targets, with the features of `make test` and then with those of `make test-features`, on the package `e2e`, and on the examples in Rust, and check the documentation with rustdoc, all with warnings as errors, as CI does:
 
 ```sh
 % make lint
 % make lint-features
 % make lint-e2e
+% make lint-examples
 % make check-docs
 ```
