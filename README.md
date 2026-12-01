@@ -414,12 +414,22 @@ The weights of OR + pairs, 1 for a pair A and 0.05 for a pair B, are measured on
 
 A constant for each pair, the simplest of the ways, raises nDCG@10 on test by 0.0051 over the words alone, and the words times 1 plus a weight for each pair do about as well. The pairs A do it: the pairs B add 0.05 to their pairs A with the constants, and nothing in the other ways. The former weights of the example, 1 and 2, lowered nDCG@10 by 0.0031, which the test does not tell from chance. With Tantivy, lindera-tantivy measures 0.25 for a pair A and 0.5 for a pair B: the engines score the words differently. The candidates of a question of JQaRA are on its subject, and FTS5 floors the IDF of a word that half of them or more have: of the candidates that the words find, 21% on dev and 25% on test score below 0.001 by the words, and among those, only the pairs raise one above another. The words alone give 0.4428, where lindera-tantivy measures 0.4848 with Tantivy. The relevant passages of JQaRA are those with the answer of a question, not those that state the relations of the question, so these numbers tell how much the pairs help to find the answers of quiz questions.
 
-Run it from the root of the repository with the two files of JQaRA, and the extension built with IPADIC. It takes about 30 seconds on a machine with 32 cores, once built:
+The program also measures the statement of the section [Index dependency pairs](#index-dependency-pairs), with its three tables and their configurations, all with `query any`, and the question whole as its string. A candidate that the table of the words does not find ranks last, as the statement keeps the documents of that table alone. The weights of the pairs and of the pairs with a particle each try the six values of the BM25 of the pairs above:
+
+| Way | Weights | nDCG@10 on dev | nDCG@10 on test | MRR@10 on test | p against the words alone |
+| --- | --- | --- | --- | --- | --- |
+| Words alone, `query any` | - | 0.6018 | 0.2776 | 0.4534 | - |
+| Words + weights × BM25 of the pairs, `query any` | pairs 0, with a particle 0 | 0.6018 | 0.2776 | 0.4534 | 1.0000 |
+| Words + weights × BM25 of the pairs, `query any`, the former weights of the section | pairs 1, with a particle 2 | - | 0.2806 | 0.4428 | 0.5647 |
+
+The statement ranks the candidates of JQaRA poorly, and the pairs do not help it: the weights best on dev are 0 for both, and those of the section, 1 and 2, raise nDCG@10 on test by 0.0030 alone, which the test does not tell from chance. With `query any`, the IDF of the words is that of the candidates with any word of the question, and nearly every candidate of a question has one: of the candidates that the words of the section find, 99.6% on dev and 99.9% on test score below 0.001 by the words. Its words alone give 0.2776, where the OR of the bunsetsu of the example gives 0.4428. The section keeps its weights, which order the documents of the example, whose groups are on different subjects; to rank documents on one subject, the example does better.
+
+Run it from the root of the repository with the two files of JQaRA, and the extension built with IPADIC and its model of dependencies, which the tables of the pairs of the section need. It takes about a minute on a machine with 32 cores, once built:
 
 ```shell
 curl -LO https://huggingface.co/datasets/hotchpotch/JQaRA/resolve/main/data/dev-00000-of-00001.parquet
 curl -LO https://huggingface.co/datasets/hotchpotch/JQaRA/resolve/main/data/test-00000-of-00001.parquet
-cargo build --release --features=embed-ipadic
+cargo build --release --features=embed-ipadic,embed-dependency-ipadic
 LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path eval/Cargo.toml -- dev-00000-of-00001.parquet test-00000-of-00001.parquet
 ```
 
@@ -566,7 +576,7 @@ Notes:
 
 - With `query any`, FTS5 takes the tokens of a string as synonyms of one term: for its IDF, it counts the documents with any of them, and a document scores by how many of them it has, whichever they are. An OR of the bunsetsu of the query, as the example above writes it, scores each word with an IDF of its own.
 - The limits of the example hold: the passive (A5 has `犬/に>噛む`), the negation (C4), a pair that raises a document without a word of the query (B5, and A7 above A3), and other words of the same meaning (B4 and C6 have no pair of their queries).
-- The weights of the statement, the pairs once and the pairs with a particle twice, are not measured. Those of the example above are, on JQaRA ([Measuring the weights](#measuring-the-weights)), but as constants for each pair, not as weights of the BM25 of `query any`: lindera/lindera-sqlite#70 is to measure these.
+- The weights of the statement, the pairs once and the pairs with a particle twice, order the documents of the example, whose groups are on different subjects. On JQaRA, whose candidates of a question are on its subject, nearly every candidate has a word of the question, so the words of `query any` score near 0, and no weight of the pairs helps ([Measuring the weights](#measuring-the-weights)). To rank documents on one subject, the example above, with an OR of the bunsetsu and a constant for each pair, does better.
 - The statements and the query give this output with SQLite 3.46.1 and with 3.54.1, the version that rusqlite bundles.
 
 ## Test

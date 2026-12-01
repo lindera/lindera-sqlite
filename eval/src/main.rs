@@ -28,20 +28,31 @@
 //! - the words, plus the BM25 of the pairs times a weight;
 //! - the words, times 1 plus a weight for each pair.
 //!
+//! It also measures the statement of the section "Index dependency pairs" of the README, with its
+//! three tables of the extension, each with `query any` and its configuration in `resources/`:
+//! `words_any`, `pairs_any` and `particles_any`, queried with the question whole, in double
+//! quotes. Two more ways come from their `-bm25()`:
+//!
+//! - the words of the section alone;
+//! - the words of the section, plus the pairs and the pairs with a particle, each times a weight
+//!   (the section).
+//!
 //! As in the example, a candidate that the query of the words does not find ranks after those it
-//! finds, in every way. Candidates of the same score are ordered by a hash of their
-//! `passage_row_id`: JQaRA lists the relevant candidates of a question near the top, so the order
-//! of the list would favor them.
+//! finds, in every way: the words of the example for the ways of the example, and those of the
+//! section for the ways of the section, as its statement keeps the documents of its table of the
+//! words alone. Candidates of the same score are ordered by a hash of their `passage_row_id`:
+//! JQaRA lists the relevant candidates of a question near the top, so the order of the list would
+//! favor them.
 //!
 //! The weights of each way are those with the best nDCG@10 on dev. The program reports them on
 //! test, with the p-value of a paired randomization test of the nDCG@10 of each question against
-//! the words alone.
+//! the words alone, of the example or of the section.
 //!
-//! Run it from the root of the repository, with the extension built with IPADIC, and the two
-//! Parquet files of JQaRA:
+//! Run it from the root of the repository, with the extension built with IPADIC and its model of
+//! dependencies, and the two Parquet files of JQaRA:
 //!
 //! ```shell
-//! cargo build --release --features=embed-ipadic
+//! cargo build --release --features=embed-ipadic,embed-dependency-ipadic
 //! LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path eval/Cargo.toml -- \
 //!     dev-00000-of-00001.parquet test-00000-of-00001.parquet
 //! ```
@@ -70,11 +81,38 @@ const RELATIVE_WEIGHTS: [f64; 6] = [0.0, 0.05, 0.1, 0.25, 0.5, 1.0];
 /// The weights of the example before this measurement: 1.0 for a pair A and 2.0 for a pair B.
 const FORMER: Way = Way::Constant(1.0, 2.0);
 
+/// The weights of the section "Index dependency pairs" before this measurement: the pairs once,
+/// and the pairs with a particle twice.
+const SECTION_FORMER: Way = Way::Section(1.0, 2.0);
+
 /// The configuration of `lindera_tokenizer` for the table of the text: that of the example.
 const CONFIG: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../e2e/examples/dependency_pairs/ipadic.yml"
 );
+
+/// The tables of the section "Index dependency pairs", each with its configuration in
+/// `resources/`: the words, the pairs, and the pairs with a particle.
+const SECTION_TABLES: [(&str, &str); 3] = [
+    (
+        "words_any",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../resources/lindera.yml"),
+    ),
+    (
+        "pairs_any",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../resources/lindera-dependency-pairs.yml"
+        ),
+    ),
+    (
+        "particles_any",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../resources/lindera-dependency-pairs-particle.yml"
+        ),
+    ),
+];
 
 /// The score of the words below which a found candidate counts as scored near 0: FTS5 floors at
 /// 1e-6 the IDF of a word that half of the candidates or more have.
@@ -140,23 +178,35 @@ fn read_questions(path: &Path) -> Result<Vec<Question>, Box<dyn Error>> {
     Ok(questions)
 }
 
-/// The tables of a connection: the text, and the pairs A and B, each pair as one token. They are
-/// contentless, so that `'delete-all'` empties them for each question, without creating them, and
-/// reading the configuration of the tokenizer, again.
+/// The tables of a connection: the text, the pairs A and B, each pair as one token, and the
+/// tables of the section "Index dependency pairs" ([`SECTION_TABLES`]). They are contentless, so
+/// that `'delete-all'` empties them for each question, without creating them, and reading the
+/// configurations of the tokenizer, again.
 fn schema() -> String {
-    format!(
+    let mut schema = format!(
         "CREATE VIRTUAL TABLE docs USING fts5(text, content = '',
              tokenize = \"lindera_tokenizer config '{CONFIG}'\");
          CREATE VIRTUAL TABLE pairs_a USING fts5(pairs, content = '', tokenize = 'unicode61');
          CREATE VIRTUAL TABLE pairs_b USING fts5(pairs, content = '', tokenize = 'unicode61');"
-    )
+    );
+    for (table, config) in SECTION_TABLES {
+        schema.push_str(&format!(
+            "
+         CREATE VIRTUAL TABLE {table} USING fts5(text, content = '',
+             tokenize = \"lindera_tokenizer config '{config}' query any\");"
+        ));
+    }
+    schema
 }
 
 /// A connection to SQLite with the extension and the tables of [`schema`].
 fn connect() -> Result<Connection, Box<dyn Error>> {
     let connection = open_with_extension();
     connection.execute_batch(&schema()).map_err(|error| {
-        format!("{error}: the extension could not load {CONFIG} (build it with the feature embed-ipadic)")
+        format!(
+            "{error}: the extension could not load the configurations of the tables \
+             (build it with the features embed-ipadic and embed-dependency-ipadic)"
+        )
     })?;
     Ok(connection)
 }
@@ -232,6 +282,14 @@ struct Features {
     bm25_a: f64,
     /// `-bm25(pairs_b)` of the pairs B of the question.
     bm25_b: f64,
+    /// Whether the words of the section "Index dependency pairs" find it.
+    section_found: bool,
+    /// `-bm25(words_any)` of the question; 0 when the words of the section do not find it.
+    section_words: f64,
+    /// `-bm25(pairs_any)` of the question.
+    section_pairs: f64,
+    /// `-bm25(particles_any)` of the question.
+    section_particles: f64,
 }
 
 /// A question, analyzed and scored.
@@ -255,7 +313,8 @@ fn score_question(
 ) -> Result<Scored, Box<dyn Error>> {
     let n = question.candidates.len();
     let transaction = connection.unchecked_transaction()?;
-    for table in ["docs", "pairs_a", "pairs_b"] {
+    let section = SECTION_TABLES.map(|(table, _)| table);
+    for table in ["docs", "pairs_a", "pairs_b"].iter().chain(&section) {
         connection.execute(
             &format!("INSERT INTO {table} ({table}) VALUES ('delete-all')"),
             [],
@@ -275,6 +334,13 @@ fn score_question(
             pairs_a.execute(params![rowid, tokens(&of_candidate.a)])?;
             pairs_b.execute(params![rowid, tokens(&of_candidate.b)])?;
             candidate_pairs.push(of_candidate);
+            for table in section {
+                connection
+                    .prepare_cached(&format!(
+                        "INSERT INTO {table} (rowid, text) VALUES (?1, ?2)"
+                    ))?
+                    .execute(params![rowid, candidate.text])?;
+            }
         }
     }
     transaction.commit()?;
@@ -283,6 +349,11 @@ fn score_question(
     let words = matches(connection, "docs", &join(&query.bunsetsu, " OR "), n)?;
     let bm25_a = matches(connection, "pairs_a", &any_of(&query.a), n)?;
     let bm25_b = matches(connection, "pairs_b", &any_of(&query.b), n)?;
+    // The section passes the question whole to each of its tables.
+    let whole = quoted(&question.text);
+    let section_words = matches(connection, "words_any", &whole, n)?;
+    let section_pairs = matches(connection, "pairs_any", &whole, n)?;
+    let section_particles = matches(connection, "particles_any", &whole, n)?;
     let common = |of_query: &BTreeSet<String>, of_candidate: &BTreeSet<String>| {
         of_query.intersection(of_candidate).count() as f64
     };
@@ -294,6 +365,10 @@ fn score_question(
             count_b: common(&query.b, &candidate_pairs[i].b),
             bm25_a: bm25_a[i].unwrap_or(0.0),
             bm25_b: bm25_b[i].unwrap_or(0.0),
+            section_found: section_words[i].is_some(),
+            section_words: section_words[i].unwrap_or(0.0),
+            section_pairs: section_pairs[i].unwrap_or(0.0),
+            section_particles: section_particles[i].unwrap_or(0.0),
         })
         .collect();
     Ok(Scored {
@@ -353,6 +428,11 @@ enum Way {
     Bm25(f64, f64),
     /// The words, times 1 plus a weight for each pair A and each pair B.
     Relative(f64, f64),
+    /// The score of the words of the section "Index dependency pairs".
+    SectionWords,
+    /// The words of the section, plus its pairs and its pairs with a particle, each the BM25 of
+    /// `query any` times a weight.
+    Section(f64, f64),
 }
 
 impl Way {
@@ -363,6 +443,17 @@ impl Way {
             Way::Constant(a, b) => f.words + a * f.count_a + b * f.count_b,
             Way::Bm25(a, b) => f.words + a * f.bm25_a + b * f.bm25_b,
             Way::Relative(a, b) => f.words * (1.0 + a * f.count_a + b * f.count_b),
+            Way::SectionWords => f.section_words,
+            Way::Section(a, b) => f.section_words + a * f.section_pairs + b * f.section_particles,
+        }
+    }
+
+    /// Whether the words that the way ranks by find a candidate: those of the section for its
+    /// ways, those of the example for the others.
+    fn found(self, f: &Features) -> bool {
+        match self {
+            Way::SectionWords | Way::Section(..) => f.section_found,
+            _ => f.found,
         }
     }
 
@@ -373,26 +464,29 @@ impl Way {
             Way::Constant(..) => "Words + constant per pair",
             Way::Bm25(..) => "Words + weight × BM25 of the pairs",
             Way::Relative(..) => "Words × (1 + weight per pair)",
+            Way::SectionWords => "Words alone, `query any`",
+            Way::Section(..) => "Words + weights × BM25 of the pairs, `query any`",
         }
     }
 
     /// The weights of the way, for the output.
     fn weights(self) -> String {
         match self {
-            Way::Words => "-".to_string(),
+            Way::Words | Way::SectionWords => "-".to_string(),
             Way::Constant(a, b) | Way::Bm25(a, b) | Way::Relative(a, b) => {
                 format!("A {a}, B {b}")
             }
+            Way::Section(a, b) => format!("pairs {a}, with a particle {b}"),
         }
     }
 }
 
 /// Whether each candidate is relevant, in the order that `way` ranks them: those that the query
-/// of the words finds first, by score, then by the key of the ties.
+/// of its words finds first ([`Way::found`]), by score, then by the key of the ties.
 fn ranked(scored: &Scored, way: Way) -> Vec<bool> {
     let mut order: Vec<usize> = (0..scored.features.len()).collect();
     order.sort_by(|&i, &j| {
-        let found = |k: usize| scored.features[k].found;
+        let found = |k: usize| way.found(&scored.features[k]);
         found(j)
             .cmp(&found(i))
             .then_with(|| {
@@ -504,6 +598,10 @@ fn describe(name: &str, questions: &[Scored], seconds: f64) {
         .sum();
     let found = all().filter(|f| f.found).count();
     let near_zero = all().filter(|f| f.found && f.words < NEAR_ZERO).count();
+    let section_found = all().filter(|f| f.section_found).count();
+    let section_near_zero = all()
+        .filter(|f| f.section_found && f.section_words < NEAR_ZERO)
+        .count();
     let with_a = questions.iter().filter(|q| q.has_pairs.0).count();
     let with_b = questions.iter().filter(|q| q.has_pairs.1).count();
     println!(
@@ -513,6 +611,9 @@ fn describe(name: &str, questions: &[Scored], seconds: f64) {
     );
     println!(
         "  candidates found by the words: {found}, of which scored below {NEAR_ZERO} by the words: {near_zero}"
+    );
+    println!(
+        "  candidates found by the words of the section: {section_found}, of which scored below {NEAR_ZERO} by them: {section_near_zero}"
     );
     println!(
         "  questions with a pair A: {with_a}, with a pair B: {with_b}; candidates with a pair A of their question: {}, with a pair B: {}",
@@ -528,12 +629,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if std::env::var_os("LINDERA_SQLITE_LIB_DIR").is_none() || !extension_path().exists() {
         return Err(
-            "set LINDERA_SQLITE_LIB_DIR to the directory of the extension built with the feature embed-ipadic"
+            "set LINDERA_SQLITE_LIB_DIR to the directory of the extension built with the features embed-ipadic and embed-dependency-ipadic"
                 .into(),
         );
     }
-    // The tables are created once here, so that an extension without IPADIC fails before the
-    // threads start.
+    // The tables are created once here, so that an extension without IPADIC or its model fails
+    // before the threads start.
     connect()?;
 
     let mut splits = Vec::new();
@@ -546,34 +647,65 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let (dev, test) = (&splits[0], &splits[1]);
 
-    let chosen = [
-        (Way::Words, mean(&ndcg_per_question(dev, Way::Words))),
-        best(dev, &CONSTANTS, Way::Constant),
-        best(dev, &BM25_WEIGHTS, Way::Bm25),
-        best(dev, &RELATIVE_WEIGHTS, Way::Relative),
-    ];
-    let baseline = ndcg_per_question(test, Way::Words);
-
     println!();
+    println!("The example:");
+    print_table(
+        dev,
+        test,
+        &[
+            best(dev, &CONSTANTS, Way::Constant),
+            best(dev, &BM25_WEIGHTS, Way::Bm25),
+            best(dev, &RELATIVE_WEIGHTS, Way::Relative),
+        ],
+        Way::Words,
+        (FORMER, "the example"),
+    );
+    println!();
+    println!("The section \"Index dependency pairs\":");
+    print_table(
+        dev,
+        test,
+        &[best(dev, &BM25_WEIGHTS, Way::Section)],
+        Way::SectionWords,
+        (SECTION_FORMER, "the section"),
+    );
+    Ok(())
+}
+
+/// Prints a table of ways: `words`, the words alone, then each way of `chosen` with its weights
+/// and its nDCG@10 on dev, then the former weights `former.0` of `former.1`, each with its
+/// nDCG@10 and MRR@10 on test and the p-value of the randomization test against `words`.
+fn print_table(
+    dev: &[Scored],
+    test: &[Scored],
+    chosen: &[(Way, f64)],
+    words: Way,
+    former: (Way, &str),
+) {
+    let baseline = ndcg_per_question(test, words);
     println!(
         "| Way | Weights | nDCG@10 on dev | nDCG@10 on test | MRR@10 on test | p against the words alone |"
     );
     println!("| --- | --- | --- | --- | --- | --- |");
-    let rows = chosen
-        .iter()
-        .map(|&(way, dev_value)| (way, Some(dev_value)))
-        .chain([(FORMER, None)]);
+    let rows = [(words, Some(mean(&ndcg_per_question(dev, words))))]
+        .into_iter()
+        .chain(
+            chosen
+                .iter()
+                .map(|&(way, dev_value)| (way, Some(dev_value))),
+        )
+        .chain([(former.0, None)]);
     for (way, dev_value) in rows {
         let ndcg = ndcg_per_question(test, way);
         let mrr: Vec<f64> = test.iter().map(|q| mrr_at_10(&ranked(q, way))).collect();
-        let p = if way == Way::Words {
+        let p = if way == words {
             "-".to_string()
         } else {
             format!("{:.4}", randomization_test(&ndcg, &baseline, ROUNDS))
         };
         let name = match dev_value {
             Some(_) => way.name().to_string(),
-            None => format!("{}, the former weights of the example", way.name()),
+            None => format!("{}, the former weights of {}", way.name(), former.1),
         };
         let dev_value = dev_value.map_or("-".to_string(), |v| format!("{v:.4}"));
         println!(
@@ -583,7 +715,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             mean(&mrr)
         );
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -678,11 +809,46 @@ mod tests {
             count_b: 2.0,
             bm25_a: 0.5,
             bm25_b: 0.25,
+            section_found: true,
+            section_words: 3.0,
+            section_pairs: 0.5,
+            section_particles: 0.25,
         };
         assert_eq!(Way::Words.score(&f), 2.0);
         assert_eq!(Way::Constant(1.0, 2.0).score(&f), 2.0 + 1.0 + 4.0);
         assert_eq!(Way::Bm25(2.0, 4.0).score(&f), 2.0 + 1.0 + 1.0);
         assert_eq!(Way::Relative(0.5, 0.25).score(&f), 2.0 * (1.0 + 0.5 + 0.5));
+        assert_eq!(Way::SectionWords.score(&f), 3.0);
+        assert_eq!(Way::Section(2.0, 4.0).score(&f), 3.0 + 1.0 + 1.0);
+    }
+
+    #[test]
+    fn test_the_ways_of_the_section_rank_by_its_own_words() {
+        // Candidate 0 has the words of the example, and the best pairs of the section, but not
+        // its words: the section does not find it, and puts it last.
+        let scored = Scored {
+            features: vec![
+                Features {
+                    found: true,
+                    words: 5.0,
+                    section_pairs: 9.0,
+                    ..Features::default()
+                },
+                Features {
+                    found: true,
+                    words: 1.0,
+                    section_found: true,
+                    section_words: 1.0,
+                    ..Features::default()
+                },
+            ],
+            relevant: vec![true, false],
+            ties: vec![0, 1],
+            has_pairs: (true, true),
+        };
+        assert_eq!(ranked(&scored, Way::Words), [true, false]);
+        assert_eq!(ranked(&scored, Way::SectionWords), [false, true]);
+        assert_eq!(ranked(&scored, Way::Section(1.0, 1.0)), [false, true]);
     }
 
     #[test]
@@ -723,9 +889,9 @@ mod tests {
         assert!(found[0].is_some());
     }
 
-    /// The features of the 20 documents of the example for Q1, which agree with the output of
-    /// the example in `README.md`. It needs the extension, built with IPADIC, in
-    /// `LINDERA_SQLITE_LIB_DIR`.
+    /// The features of the 20 documents of the example for Q1, which agree with the outputs of
+    /// the example and of the section "Index dependency pairs" in `README.md`. It needs the
+    /// extension, built with IPADIC and its model of dependencies, in `LINDERA_SQLITE_LIB_DIR`.
     #[test]
     fn test_features_agree_with_the_example() {
         let question = Question {
@@ -761,5 +927,22 @@ mod tests {
         // The other groups have no word of Q1.
         assert!(!of("B1").found && !of("C1").found);
         assert!(of("A1").bm25_b > 0.0 && of("A3").bm25_b == 0.0);
+
+        // The scores of the words, the pairs and the pairs with a particle in the output of the
+        // section, and its total with the former weights: the pairs once and the others twice.
+        let section = |name: &str| {
+            let f = of(name);
+            (
+                rounded(f.section_words),
+                rounded(f.section_pairs),
+                rounded(f.section_particles),
+            )
+        };
+        assert_eq!(section("A1"), (0.64, 0.88, 1.84));
+        assert_eq!(section("A3"), (0.64, 0.88, 0.0));
+        assert_eq!(section("A5"), (0.53, 0.88, 0.0));
+        assert_eq!(section("A8"), (0.49, 0.0, 0.0));
+        assert_eq!(rounded(SECTION_FORMER.score(&of("A1"))), 5.21);
+        assert!(of("A1").section_found && !of("B1").section_found);
     }
 }
