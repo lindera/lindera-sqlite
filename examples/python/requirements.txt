@@ -1,5 +1,6 @@
-# The packages of compare.py, at the versions it was run with. Install PyTorch first: on Linux,
-# its build for the CPU, from its own index, is far smaller than the one that PyPI gives:
+# The packages of compare.py and of the scripts of direction/, at the versions they were run with.
+# Install PyTorch first: on Linux, its build for the CPU, from its own index, is far smaller than
+# the one that PyPI gives:
 #
 #     pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 lindera==7.3.0
