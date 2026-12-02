@@ -9,7 +9,7 @@ When used as a custom FTS5 tokenizer this enables application to support Chinese
 Every [release](https://github.com/lindera/lindera-sqlite/releases) publishes a per-platform, per-dictionary archive containing the shared library and a `lindera.yml` matching the dictionary that archive embedded. Unpack it and point `LINDERA_CONFIG_FILE` at that file:
 
 ```sh
-% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.2.0.zip
+% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.3.0.zip
 % export LINDERA_CONFIG_FILE=./lindera.yml
 ```
 
@@ -404,7 +404,7 @@ The limits, as the output shows them:
 - A pair does not need the other words of the query: B5 駅に近い公園で遊んだ, without ホテル, gains 1.05 from its pairs, as B2 does, and A7 猫が人を噛んだ, without 犬, gains 1.05, as A4 does. With these documents, neither comes above a document with every word.
 - The order that the pairs give depends on how high the words score, and that depends on the engine and on the documents. The IDF of `bm25()` of FTS5 is `log((N - n + 0.5) / (n + 0.5))`, for N documents of which n have the word, floored at 1e-6 when n is half of N or more, where Tantivy has `ln(1 + (N - n + 0.5) / (n + 0.5))`. With these documents, Tantivy scores the words higher (lindera/lindera-tantivy#125). The weights here are measured with FTS5 ([Measuring the weights](#measuring-the-weights)), and those of lindera-tantivy, 0.25 for a pair A and 0.5 for a pair B, with Tantivy.
 - Other words of the same meaning do not match: 近く in B4 is not 近い, and 効く in C6 is not 治す. Only OR finds them.
-- The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.57% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#accuracy)).
+- The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.72% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.3.0/docs/src/lindera-dependency/parsing.md#accuracy)).
 
 The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](#index-dependency-pairs).
 
@@ -466,7 +466,7 @@ The configuration for UniDic, [`examples/unidic.yml`](examples/unidic.yml), also
       8.  0.73  A8 犬が吠えた。
 ```
 
-Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.2.0/docs/src/lindera-dependency/parsing.md#with-unidic)).
+Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.3.0/docs/src/lindera-dependency/parsing.md#with-unidic)).
 
 ### Compare with vector search
 
@@ -483,16 +483,16 @@ For each query, and for each of the embedding models [intfloat/multilingual-e5-b
 | Top 10 by pairs | The 10 nearest documents, by the number of pairs of the query that they have, the nearest first among equals. `-` for the others |
 | Top 10, reranker | The same 10, by the score of the cross-encoder [cl-nagoya/ruri-v3-reranker-310m](https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m) for the query and the document |
 
-The script makes the bunsetsu and the pairs with the Python package of Lindera, as the example does, from the IPADIC dictionary and the model of the dependency filter of the release v7.2.0 of Lindera, and loads the extension and sqlite-vec into the `sqlite3` of Python. That Python has to load extensions, which `sqlite3.connect(":memory:").enable_load_extension` tells: the system Python of Ubuntu does, with the package of `venv` for it, and pyenv builds one that does with `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions"`. The file `.python-version` of the repository names Python 3.14.8 to pyenv, which the steps below were checked with: build it with that option, `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions" pyenv install 3.14.8`. On Linux, from the root of the repository:
+The script makes the bunsetsu and the pairs with the Python package of Lindera, as the example does, from the IPADIC dictionary and the model of the dependency filter of the release v7.3.0 of Lindera, and loads the extension and sqlite-vec into the `sqlite3` of Python. That Python has to load extensions, which `sqlite3.connect(":memory:").enable_load_extension` tells: the system Python of Ubuntu does, with the package of `venv` for it, and pyenv builds one that does with `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions"`. The file `.python-version` of the repository names Python 3.14.8 to pyenv, which the steps below were checked with: build it with that option, `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions" pyenv install 3.14.8`. On Linux, from the root of the repository:
 
 ```shell
 python3 -m venv .venv
 .venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -r examples/python/requirements.txt
-curl -LO https://github.com/lindera/lindera/releases/download/v7.2.0/lindera-ipadic-7.2.0.zip
-curl -LO https://github.com/lindera/lindera/releases/download/v7.2.0/lindera-dependency-ipadic-7.2.0.zip
-unzip lindera-ipadic-7.2.0.zip
-unzip lindera-dependency-ipadic-7.2.0.zip
+curl -LO https://github.com/lindera/lindera/releases/download/v7.3.0/lindera-ipadic-7.3.0.zip
+curl -LO https://github.com/lindera/lindera/releases/download/v7.3.0/lindera-dependency-ipadic-7.3.0.zip
+unzip lindera-ipadic-7.3.0.zip
+unzip lindera-dependency-ipadic-7.3.0.zip
 cargo build --release --features=embed-ipadic
 .venv/bin/python examples/python/compare.py --extension target/release/liblindera_sqlite.so --dictionary lindera-ipadic --model lindera-dependency-ipadic/dependency.model
 ```
