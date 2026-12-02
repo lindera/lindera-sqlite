@@ -10,5 +10,7 @@ Cargo.lock
 
 *.db
 
+__pycache__/
+
 .serena/
 .mcp.json
