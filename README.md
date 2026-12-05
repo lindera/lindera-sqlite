@@ -158,7 +158,7 @@ Run the first one with IPADIC:
 
 The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](#index-dependency-pairs).
 
-Another example works without the dependencies: [Search Wikinews in a web application](examples/README.md#search-wikinews-in-a-web-application) indexes the articles of the Japanese Wikinews, and searches them from a browser by keywords, by vectors with sqlite-vec, and by the hybrid of the two.
+Another example is a web application: [Search Wikinews in a web application](examples/README.md#search-wikinews-in-a-web-application) indexes the articles of the Japanese Wikinews, and searches them from a browser by keywords, by vectors with sqlite-vec, and by the hybrid of the two. A switch turns the pairs on and off, which the extension indexes there.
 
 ### Measuring the weights
 

@@ -1,11 +1,13 @@
 """Downloads the dump of the search index of the Japanese Wikinews, and makes the database that
-server.py searches: the articles, their FTS5 index with lindera_tokenizer, and their embeddings.
+server.py searches: the articles, their FTS5 indexes with lindera_tokenizer, of the words and of
+the dependency pairs, and their embeddings.
 
 The dump is the latest of https://dumps.wikimedia.org/other/cirrus_search_index/, which has the
 text of each article without its markup. It is kept in examples/wikinews/data/, and is not
 downloaded again when it is there; --dump gives files that are at hand instead.
 
-Run it from the root of the repository, with the extension built with IPADIC:
+Run it from the root of the repository, with the extension built with IPADIC and the dependency
+filter (cargo build --release --features=embed-ipadic,embed-dependency-ipadic):
 
     python examples/wikinews/index.py --extension target/release/liblindera_sqlite.so
 
@@ -15,7 +17,8 @@ What it does, in the order of `main`:
 2. reads the articles out of it (`search.read_dump`);
 3. loads the embedding model;
 4. makes the tables (`search.create_schema`), and for each article writes the row, the words
-   of its title and its text into the FTS5 index, and its embedding (`search.insert_articles`).
+   and the dependency pairs of its title and its text into the FTS5 indexes, and its embedding
+   (`search.insert_articles`).
 
 Indexing is the slow part, done once; a search then reads what was prepared here.
 """
@@ -136,10 +139,11 @@ def main():
     parser.add_argument("--batch-size", type=int, default=16, help="the number of articles that the model takes at a time (default: 16)")
     parser.add_argument("--limit", type=int, help="index the first articles of the dump alone, to try the example")
     parser.add_argument("--user-agent", default=USER_AGENT, help="the User-Agent of the download")
+    parser.add_argument("--force", action="store_true", help="make the database again when it is there already")
     args = parser.parse_args()
 
-    if args.database.exists():
-        sys.exit(f"{args.database} is there already: remove it to make it again")
+    if args.database.exists() and not args.force:
+        sys.exit(f"{args.database} is there already: give --force to make it again")
     revision = args.revision or (search.REVISION if args.model == search.MODEL else None)
 
     if args.dump:
@@ -159,7 +163,9 @@ def main():
         args.model, revision, args.query_prefix, args.document_prefix, args.max_tokens
     )
 
-    # The database is made under another name, and takes its own when it is complete.
+    # The database is made under another name, and takes its own when it is complete. With
+    # --force, the one that is there is replaced at that moment, in one step: a server that has
+    # it open goes on reading the old file until it is started again.
     args.database.parent.mkdir(parents=True, exist_ok=True)
     partial = args.database.with_name(args.database.name + ".part")
     partial.unlink(missing_ok=True)
@@ -180,8 +186,9 @@ def main():
     started = time.perf_counter()
     for start in range(0, len(articles), CHUNK):
         chunk = articles[start : start + CHUNK]
-        # Embedding is where the time goes: the model reads every article. Tokenizing the
-        # texts for the FTS5 index, inside insert_articles, takes far less.
+        # Embedding is where most of the time goes: the model reads every article. Splitting
+        # the texts into words and parsing their dependencies for the FTS5 indexes, inside
+        # insert_articles, takes less.
         embeddings = embedder.documents(
             [search.document_text(article) for article in chunk], batch_size=args.batch_size
         )
@@ -192,18 +199,24 @@ def main():
         print(f"{start + len(chunk)} / {len(articles)} in {time.perf_counter() - started:.0f} s", flush=True)
     # A command of FTS5, written as an INSERT into the column of the name of the table: it
     # merges the pieces that the index was written in into one, which makes the searches faster.
-    connection.execute("INSERT INTO articles_fts (articles_fts) VALUES ('optimize')")
+    for table in search.INDEXES:
+        connection.execute(f"INSERT INTO {table} ({table}) VALUES ('optimize')")
     connection.commit()
 
-    # The three tables have to agree: one row, one entry of the index and one embedding for
-    # each article.
+    # The tables have to agree: one row, one entry of the index of the words and one embedding
+    # for each article. The number of different dependency pairs tells that the indexes of the
+    # pairs were filled.
     counts = [
         connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
         for table in ("articles", "articles_fts", "articles_vec")
     ]
+    (different,) = connection.execute("SELECT count(DISTINCT term) FROM articles_pairs_vocabulary").fetchone()
     connection.close()
-    partial.rename(args.database)
-    print(f"{args.database}: {counts[0]} articles, {counts[1]} in the FTS5 index, {counts[2]} embeddings")
+    partial.replace(args.database)
+    print(
+        f"{args.database}: {counts[0]} articles, {counts[1]} in the FTS5 index, {counts[2]} embeddings, "
+        f"{different} different dependency pairs"
+    )
 
 
 if __name__ == "__main__":

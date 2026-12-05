@@ -2,14 +2,17 @@
 index.py made, by keywords, by vectors, and by the hybrid of the two.
 
 - `GET /`: the page;
-- `GET /api/search?q=<query>&mode=<keyword|vector|hybrid>&limit=<1 to 50>`: the results;
+- `GET /api/search?q=<query>&mode=<keyword|vector|hybrid>&dependency=<on|off>&limit=<1 to 50>`:
+  the results; with `dependency=on`, which is the default, the keywords count the dependency
+  pairs of the query too;
 - `GET /api/info`: the number of the articles, the dump and the embedding model of the database.
 
 The server is the HTTP server of the standard library of Python, for a demonstration on one
 machine: it listens on the loopback address unless --host says otherwise, and answers one search
 at a time.
 
-Run it from the root of the repository, with the extension built with IPADIC:
+Run it from the root of the repository, with the extension built with IPADIC and the dependency
+filter (cargo build --release --features=embed-ipadic,embed-dependency-ipadic):
 
     python examples/wikinews/server.py --extension target/release/liblindera_sqlite.so
 
@@ -74,7 +77,7 @@ class Application:
         self.embedder = embedder
         self.lock = threading.Lock()
 
-    def search(self, query, mode, limit):
+    def search(self, query, mode, limit, dependency):
         """The results of a search, with the time that it took, in milliseconds."""
         # `with self.lock` takes the lock, and gives it back at the end of the block, even when
         # the search raises an exception.
@@ -82,7 +85,7 @@ class Application:
             # perf_counter() is a clock for measuring durations: unlike time.time(), it never
             # goes backwards when the clock of the machine is set.
             started = time.perf_counter()
-            result = search.search(self.connection, self.embedder, query, mode, limit)
+            result = search.search(self.connection, self.embedder, query, mode, limit, dependency)
             result["milliseconds"] = round((time.perf_counter() - started) * 1000, 1)
             return result
 
@@ -100,8 +103,8 @@ class Application:
 
 
 def parameters(query_string):
-    """The query, the way to search and the number of results that a request for a search asks
-    for, or BadRequest.
+    """The query, the way to search, the number of results, and whether to use the dependencies,
+    that a request for a search asks for, or BadRequest.
 
     `query_string` is what follows the `?` of the URL, such as `q=%E5%9C%B0%E9%9C%87&mode=keyword`.
     Everything in it comes from outside, so each value is checked before it is used.
@@ -125,7 +128,13 @@ def parameters(query_string):
         raise BadRequest("the parameter limit is not a number") from None
     if not 1 <= limit <= MAX_LIMIT:
         raise BadRequest(f"the parameter limit is not between 1 and {MAX_LIMIT}")
-    return query, mode, limit
+    # A switch has two values, and anything else is refused, not taken for one of them: a
+    # sender who writes `dependency=false` should learn that it is not understood, and not
+    # get the results of `on` without a word.
+    dependency = values.get("dependency", ["on"])[0]
+    if dependency not in ("on", "off"):
+        raise BadRequest("the parameter dependency is not on or off")
+    return query, mode, limit, dependency == "on"
 
 
 def handler_of(application):
@@ -218,6 +227,9 @@ def main():
     # The server reads the database and never writes it, so it opens it read-only: a mistake in
     # the code cannot change the articles.
     connection = search.connect(args.database, args.extension, readonly=True)
+    # A database of an earlier version of the example has no index of the dependency pairs.
+    if "config_articles_pairs" not in search.get_meta(connection):
+        sys.exit(f"{args.database} has no index of the dependency pairs: make it again with index.py --force")
     # The model is loaded once, here, which takes a few seconds; every search then uses it.
     application = Application(connection, search.embedder_of(connection))
     server = make_server(application, args.host, args.port)

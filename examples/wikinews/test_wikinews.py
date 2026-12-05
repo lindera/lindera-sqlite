@@ -1,8 +1,9 @@
 """The tests of the example of Wikinews. They need no embedding model: a fake one stands in.
 
 The tests of the database and of the server load the extension of lindera-sqlite, built with
-IPADIC, from the path in LINDERA_SQLITE_EXTENSION, or from target/release or target/debug of the
-repository, and are skipped when there is none.
+IPADIC and the dependency filter (the features embed-ipadic and embed-dependency-ipadic), from
+the path in LINDERA_SQLITE_EXTENSION, or from target/release or target/debug of the repository,
+and are skipped when there is none that makes the dependency pairs.
 
 Run them from the root of the repository:
 
@@ -12,6 +13,7 @@ Run them from the root of the repository:
 import json
 import math
 import os
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -25,13 +27,28 @@ import server
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 
+def makes_pairs(candidate):
+    """Whether the extension at `candidate` can make an FTS5 table of the dependency pairs: one
+    built without the dependency filter fails to."""
+    connection = search.connect(":memory:", candidate)
+    try:
+        connection.execute(
+            f"CREATE VIRTUAL TABLE probe USING fts5(text, tokenize = {search.tokenize_option(search.PAIRS_CONFIG)})"
+        )
+        return True
+    except sqlite3.OperationalError:
+        return False
+    finally:
+        connection.close()
+
+
 def extension():
-    """The built extension of lindera-sqlite, or None."""
+    """The built extension of lindera-sqlite that makes the dependency pairs, or None."""
     candidates = [os.environ.get("LINDERA_SQLITE_EXTENSION")] + [
         ROOT / "target" / profile / "liblindera_sqlite.so" for profile in ("release", "debug")
     ]
     for candidate in candidates:
-        if candidate and Path(candidate).is_file():
+        if candidate and Path(candidate).is_file() and makes_pairs(candidate):
             return Path(candidate)
     return None
 
@@ -44,6 +61,9 @@ ARTICLES = [
     {"id": 12, "title": "市長選挙", "text": "市長を選ぶ選挙が行われ、新人が当選した。", "categories": ["政治"], "created": "2024-02-01T00:00:00Z"},
     {"id": 13, "title": "野球の決勝", "text": "高校野球の決勝で投手が完封した。", "categories": ["スポーツ"], "created": "2024-03-01T00:00:00Z"},
     {"id": 14, "title": "避難の訓練", "text": "学校で地震に備える訓練を行った。", "categories": ["社会"], "created": "2024-04-01T00:00:00Z"},
+    # Two articles with the same words, in the two directions of the relation.
+    {"id": 15, "title": "事件", "text": "人が犬を噛んだ。", "categories": [], "created": "2024-05-01T00:00:00Z"},
+    {"id": 16, "title": "事件", "text": "犬が人を噛んだ。", "categories": [], "created": "2024-05-02T00:00:00Z"},
 ]
 
 
@@ -119,16 +139,19 @@ class SegmentsTest(unittest.TestCase):
 
 class ParametersTest(unittest.TestCase):
     def test_reads_the_parameters(self):
-        self.assertEqual(server.parameters("q=%E5%9C%B0%E9%9C%87&mode=keyword&limit=3"), ("地震", "keyword", 3))
-        self.assertEqual(server.parameters("q=a"), ("a", "hybrid", server.DEFAULT_LIMIT))
+        self.assertEqual(
+            server.parameters("q=%E5%9C%B0%E9%9C%87&mode=keyword&limit=3&dependency=off"),
+            ("地震", "keyword", 3, False),
+        )
+        self.assertEqual(server.parameters("q=a"), ("a", "hybrid", server.DEFAULT_LIMIT, True))
 
     def test_refuses_what_it_cannot_answer(self):
-        for query_string in ("", "q=+", "q=a&mode=other", "q=a&limit=0", "q=a&limit=51", "q=a&limit=x", "q=" + "a" * 501):
+        for query_string in ("", "q=+", "q=a&mode=other", "q=a&limit=0", "q=a&limit=51", "q=a&limit=x", "q=a&dependency=false", "q=" + "a" * 501):
             with self.subTest(query_string=query_string[:20]), self.assertRaises(server.BadRequest):
                 server.parameters(query_string)
 
 
-@unittest.skipIf(EXTENSION is None, "no built extension of lindera-sqlite")
+@unittest.skipIf(EXTENSION is None, "no built extension of lindera-sqlite with the dependency filter")
 class SearchTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -150,6 +173,42 @@ class SearchTest(unittest.TestCase):
     def test_terms_are_the_base_forms_of_the_content_words(self):
         self.assertEqual(search.terms(self.connection, "地震が起きました"), ["地震", "起きる"])
         self.assertEqual(search.terms(self.connection, "が"), [])
+
+    def test_pairs_are_the_dependencies_of_the_query(self):
+        self.assertEqual(
+            search.pairs(self.connection, "犬が人を噛んだ"),
+            {"articles_pairs": ["人>噛む", "犬>噛む"], "articles_particles": ["人/を>噛む", "犬/が>噛む"]},
+        )
+
+    def test_dependencies_put_the_article_with_the_relation_of_the_query_first(self):
+        # Without the dependencies, the two articles have the same words and the same score, and
+        # come in the order of their ids.
+        off = search.search(self.connection, self.embedder, "犬が人を噛んだ", "keyword", dependency=False)
+        self.assertEqual([entry["id"] for entry in off["results"]], [15, 16])
+        self.assertEqual(off["results"][0]["keyword"]["score"], off["results"][1]["keyword"]["score"])
+        self.assertEqual((off["dependency"], off["pairs"]), (False, []))
+        self.assertEqual(off["results"][0]["keyword"]["pairs"], [])
+
+        # With them, both have the two pairs without the particle, and the article where the
+        # dog bites has the two with it too.
+        on = search.search(self.connection, self.embedder, "犬が人を噛んだ", "keyword", dependency=True)
+        self.assertEqual([entry["id"] for entry in on["results"]], [16, 15])
+        self.assertEqual((on["dependency"], on["pairs"]), (True, ["人>噛む", "犬>噛む", "人/を>噛む", "犬/が>噛む"]))
+        first, second = (entry["keyword"] for entry in on["results"])
+        self.assertEqual(first["pairs"], ["人>噛む", "犬>噛む", "人/を>噛む", "犬/が>噛む"])
+        self.assertEqual(second["pairs"], ["人>噛む", "犬>噛む"])
+        self.assertAlmostEqual(first["score"], first["words"] + 2 * search.WEIGHT_PAIR + 2 * search.WEIGHT_PARTICLE)
+        self.assertAlmostEqual(second["score"], second["words"] + 2 * search.WEIGHT_PAIR)
+        self.assertEqual(first["words"], off["results"][0]["keyword"]["score"])
+
+    def test_dependencies_reach_the_hybrid_through_the_keywords(self):
+        on = search.search(self.connection, self.embedder, "犬が人を噛んだ", "hybrid", dependency=True)
+        places = {entry["id"]: entry["keyword"]["place"] for entry in on["results"] if entry["keyword"]}
+        self.assertEqual((places[16], places[15]), (1, 2))
+
+    def test_vectors_do_not_use_the_dependencies(self):
+        result = search.search(self.connection, self.embedder, "犬が人を噛んだ", "vector", dependency=True)
+        self.assertEqual((result["dependency"], result["pairs"]), (False, []))
 
     def test_keywords_find_an_inflected_word(self):
         result = search.search(self.connection, self.embedder, "起きる", "keyword")
@@ -204,7 +263,7 @@ class SearchTest(unittest.TestCase):
             search.search(self.connection, self.embedder, "地震", "other")
 
 
-@unittest.skipIf(EXTENSION is None, "no built extension of lindera-sqlite")
+@unittest.skipIf(EXTENSION is None, "no built extension of lindera-sqlite with the dependency filter")
 class ServerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -250,7 +309,16 @@ class ServerTest(unittest.TestCase):
     def test_tells_what_the_database_has(self):
         status, _, body = self.get("/api/info")
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"articles": 4, "dump": "20240101", "model": "fake", "revision": ""})
+        self.assertEqual(
+            json.loads(body), {"articles": len(ARTICLES), "dump": "20240101", "model": "fake", "revision": ""}
+        )
+
+    def test_turns_the_dependencies_on_and_off(self):
+        query = "/api/search?q=%E7%8A%AC%E3%81%8C%E4%BA%BA%E3%82%92%E5%99%9B%E3%82%93%E3%81%A0&mode=keyword"
+        on = json.loads(self.get(query)[2])
+        off = json.loads(self.get(query + "&dependency=off")[2])
+        self.assertEqual((on["dependency"], [entry["id"] for entry in on["results"]]), (True, [16, 15]))
+        self.assertEqual((off["dependency"], [entry["id"] for entry in off["results"]]), (False, [15, 16]))
 
     def test_refuses_a_bad_request(self):
         status, _, body = self.get("/api/search?q=")
