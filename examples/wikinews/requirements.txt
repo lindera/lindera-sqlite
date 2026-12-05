@@ -1,0 +1,8 @@
+# The packages of index.py and server.py, at the versions they were run with.
+# Install PyTorch first: on Linux, its build for the CPU, from its own index, is far smaller than
+# the one that PyPI gives:
+#
+#     pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+sentence-transformers==6.3.0
+sqlite-vec==0.1.9
+transformers==5.24.1

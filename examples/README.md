@@ -1,6 +1,6 @@
 # Examples
 
-The examples of lindera-sqlite search Japanese text on SQLite with the extension, and with the dependencies that Lindera finds between the words. This page says what each one shows, how to run it, and how to read its output. The [README of the repository](../README.md) says how to build and load the extension.
+The examples of lindera-sqlite search Japanese text on SQLite with the extension, and with the dependencies that Lindera finds between the words; one of them is a web application that searches the articles of Wikinews. This page says what each one shows, how to run it, and how to read its output. The [README of the repository](../README.md) says how to build and load the extension.
 
 | Path | Contents |
 | --- | --- |
@@ -10,6 +10,7 @@ The examples of lindera-sqlite search Japanese text on SQLite with the extension
 | [`python/compare.py`](python/compare.py) | [Compare with vector search](#compare-with-vector-search): full-text search, dependency pairs, vector search and three hybrid ways, side by side |
 | [`python/direction/`](python/direction/) | [Check the direction of a relation](#check-the-direction-of-a-relation): whether a way to search tells apart two documents that differ in the direction of a relation alone |
 | [`python/requirements.txt`](python/requirements.txt) | The Python packages of `compare.py` and of the scripts of `direction/`, at the versions they were run with |
+| [`wikinews/`](wikinews/) | [Search Wikinews in a web application](#search-wikinews-in-a-web-application): a web application in Python that indexes the articles of the Japanese Wikinews, and searches them by keywords, by vectors, and by the hybrid of the two |
 
 ## Search with dependency pairs
 
@@ -593,3 +594,95 @@ What the check does not measure:
 - The sentences are made by the author from patterns. No query of a user is among them.
 - A way chooses between two documents. Nothing is ranked among many documents, as [Measuring the weights](../README.md#measuring-the-weights) does.
 - Documents that differ in the direction alone favor the dependency pairs: nothing else tells them apart.
+
+## Search Wikinews in a web application
+
+[`examples/wikinews/`](wikinews/) is a small web application in Python: it puts the articles of the Japanese [Wikinews](https://ja.wikinews.org/) into one SQLite database, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two. Where the other examples print tables for 20 handmade documents, this one is something to use, on some thousands of real articles, and its code is commented for a reader who is new to full-text search and to vector search. It does not use the dependencies. CI does not run it.
+
+| File | Contents |
+| --- | --- |
+| [`index.py`](wikinews/index.py) | Downloads the dump of Wikinews and makes the database: the articles, the FTS5 index, and the embeddings |
+| [`server.py`](wikinews/server.py) | The HTTP server, made with `http.server` of the standard library: the page, and a JSON API |
+| [`search.py`](wikinews/search.py) | What the two share: the tables, and the three ways to search. Start reading here |
+| [`static/index.html`](wikinews/static/index.html) | The page, in plain JavaScript |
+| [`test_wikinews.py`](wikinews/test_wikinews.py) | The tests, which need no embedding model |
+| [`requirements.txt`](wikinews/requirements.txt) | The Python packages, at the versions the example was run with |
+
+### How it searches
+
+The database has three tables for the articles: `articles` with the rows, `articles_fts`, an FTS5 table with `lindera_tokenizer` and [`ipadic.yml`](ipadic.yml), and `articles_vec`, a `vec0` table of [sqlite-vec](https://github.com/asg017/sqlite-vec) with one embedding of [cl-nagoya/ruri-v3-30m](https://huggingface.co/cl-nagoya/ruri-v3-30m), 256 numbers, for each article, made of its title and its text.
+
+| Way | Ranking |
+| --- | --- |
+| Keywords | An OR of the words of the query in `articles_fts`, by `-bm25()`. The words are those of the index: the query goes through the same tokenizer inside SQLite, in a temporary FTS5 table whose vocabulary `fts5vocab` reads, so 地震が起きました looks for 地震 and 起きる |
+| Vectors | The cosine distance between the embedding of the query and those of the articles, by the KNN of `vec0` |
+| Hybrid | Reciprocal rank fusion of the first 100 of each of the two: the sum of 1 / (60 + place) |
+
+The keywords find an article by the words it has, and the vectors by what it means. The page shows, under each result, its place in each of the two rankings, so that one sees which of them found it.
+
+### Run it
+
+The Python has to load extensions into its `sqlite3`, as [Compare with vector search](#compare-with-vector-search) says. On Linux, from the root of the repository:
+
+```shell
+python3 -m venv .venv
+.venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install -r examples/wikinews/requirements.txt
+cargo build --release --features=embed-ipadic
+.venv/bin/python examples/wikinews/index.py --extension target/release/liblindera_sqlite.so
+.venv/bin/python examples/wikinews/server.py --extension target/release/liblindera_sqlite.so
+```
+
+Then open <http://127.0.0.1:8000/>. The server listens on the loopback address alone unless `--host` says otherwise; it has no authentication, and answers one search at a time.
+
+`index.py` downloads the latest dump of the search index of the Japanese Wikinews from <https://dumps.wikimedia.org/other/cirrus_search_index/>, which has the text of each page without its markup, into `examples/wikinews/data/`, and the embedding model, about 150 MB, from the Hugging Face Hub. With the dump of 20261129, a file of 6.4 MB with 4,613 pages, it indexed the 4,111 that have a text, the others being redirects, in about three minutes, 167 and 186 seconds in two runs, on a Ryzen AI Max+ 395, without a GPU, and made a database of 34 MB. The model reads up to 2,048 tokens of an article, which cuts 13 of those articles. `--limit 200` indexes the first 200 articles alone, to try the example quickly. The database names the file `ipadic.yml` by its path, so make it again when the repository moves.
+
+The tests take the built extension from `target/release` or `target/debug`, or from the path in `LINDERA_SQLITE_EXTENSION`:
+
+```shell
+.venv/bin/python -m unittest discover -s examples/wikinews -v
+```
+
+### What the three ways find
+
+With that database, a search took 3 to 13 milliseconds by keywords, about 9 by vectors, and 13 to 23 by the hybrid, for the queries below and 3 to 20 results.
+
+The query お金の価値が下がって物の値段が上がる describes inflation in words that an article on it need not have. Its words in the index are お金, 上がる, 下がる, 価値, 値段 and 物. The first three results of each way:
+
+| Place | Keywords | Vectors | Hybrid |
+| --- | --- | --- | --- |
+| 1 | 「イラク・ディナールの価値が上がる」と虚偽で勧誘、詐欺未遂で男3人を逮捕 | インドネシア・ルピア急落、1ドル10397.4ルピアに | 都内23区の中古マンションの平均価格が史上初の1.2億円超え (keywords 2, vectors 15) |
+| 2 | 都内23区の中古マンションの平均価格が史上初の1.2億円超え | インドネシアで石油製品が平均2倍以上の値上げ | 「イラク・ディナールの価値が上がる」と虚偽で勧誘、詐欺未遂で男3人を逮捕 (keywords 1, vectors 20) |
+| 3 | 2008M-1グランプリ、NON STYLE優勝 | ジンバブエでまた超デノミ実施 | ウナギ減少、価格上昇 (keywords 18, vectors 6) |
+
+The keywords find articles that have 価値 or 上がる, whatever they are about; the vectors find a currency that falls and prices that rise. The hybrid puts first what both rankings have, so here, where the words of the query lead the keywords astray, it is not better than the vectors alone: the fall of the rupiah is its fourth, at the places 66 and 1. For a query made of the words of the articles, such as 地震 津波, both rankings find articles on earthquakes and tsunamis, and the first of the hybrid, ロシア・カムチャツカ半島沖でM8.8の地震, is the third of the keywords and the fourth of the vectors.
+
+The API gives the same as JSON. `GET /api/search?q=地震 津波&mode=hybrid&limit=1`, with the query percent-encoded, answers, with the categories and the snippet shortened here:
+
+```json
+{
+    "query": "地震 津波",
+    "mode": "hybrid",
+    "terms": ["地震", "津波"],
+    "results": [
+        {
+            "id": 43867,
+            "title": "ロシア・カムチャツカ半島沖でM8.8の地震",
+            "url": "https://ja.wikinews.org/?curid=43867",
+            "created": "2025-08-07T11:18:26Z",
+            "categories": ["2025年8月7日", "アジア", "ロシア"],
+            "snippet": [["…日 『【まとめ読み】", false], ["津波", true], ["注意報を全て解除…", false]],
+            "score": 0.03149801587301587,
+            "keyword": {"place": 3, "score": 13.889357558681493},
+            "vector": {"place": 4, "distance": 0.14193317294120789}
+        }
+    ],
+    "milliseconds": 14.1
+}
+```
+
+`mode` is `keyword`, `vector` or `hybrid`, and `limit` is 1 to 50. `snippet` is a list of pieces of text, each with whether it is a word that matches, which the page marks. `GET /api/info` tells the number of the articles, the dump and the embedding model of the database.
+
+### The articles
+
+The text of Wikinews is under the [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) license, as the site states. The repository has none of it: `index.py` downloads the dump, and `.gitignore` leaves `examples/wikinews/data/` out. The page names Wikinews and the license, and links each result to its article.
