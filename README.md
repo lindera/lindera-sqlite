@@ -142,13 +142,13 @@ The filter adds, removes and rewrites no token, and FTS5 receives only the text 
 
 ## Search with dependency pairs
 
-The dependencies that the filter finds can rank the documents of a search: a document whose words relate as those of the query comes first. The dependencies cannot reach an index through `lindera_tokenizer`, so the examples call Lindera themselves to make pairs of words from them, such as `頭痛>治す` and `頭痛/を>治す` from 頭痛を治す, and keep the pairs in a table of their own. [`examples/README.md`](examples/README.md) says how to run each example, and shows its output and how to read it:
+The dependencies that the filter finds can rank the documents of a search: a document whose words relate as those of the query comes first. The dependencies cannot reach an index through `lindera_tokenizer`, so the examples call Lindera themselves to make pairs of words from them, such as `頭痛>治す` and `頭痛/を>治す` from 頭痛を治す, and keep the pairs in a table of their own. [`examples/README.md`](examples/README.md) lists the examples, and the README of each says how to run it, and shows its output and how to read it:
 
 | Example | What it shows |
 | --- | --- |
-| [Search with dependency pairs](examples/README.md#search-with-dependency-pairs) | In Rust, five ways to query the same index, three with the words alone and two with the pairs, with IPADIC and [with UniDic](examples/README.md#with-unidic) |
-| [Compare with vector search](examples/README.md#compare-with-vector-search) | In Python, the words and the pairs next to vector search with sqlite-vec, reciprocal rank fusion and a reranker |
-| [Check the direction of a relation](examples/README.md#check-the-direction-of-a-relation) | In Python, whether each way tells apart two documents that differ in the direction of a relation alone, on 300 groups of sentences |
+| [Search with dependency pairs](examples/rust/README.md) | In Rust, five ways to query the same index, three with the words alone and two with the pairs, with IPADIC and [with UniDic](examples/rust/README.md#with-unidic) |
+| [Compare with vector search](examples/python/README.md) | In Python, the words and the pairs next to vector search with sqlite-vec, reciprocal rank fusion and a reranker |
+| [Check the direction of a relation](examples/python/direction/README.md) | In Python, whether each way tells apart two documents that differ in the direction of a relation alone, on 300 groups of sentences |
 
 Run the first one with IPADIC:
 
@@ -158,11 +158,11 @@ Run the first one with IPADIC:
 
 The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](#index-dependency-pairs).
 
-Another example is a web application: [Search Wikinews in a web application](examples/README.md#search-wikinews-in-a-web-application) indexes the articles of the Japanese Wikinews, and searches them from a browser by keywords, by vectors with sqlite-vec, and by the hybrid of the two. A switch turns the pairs on and off, which the extension indexes there.
+Another example is a web application: [Search Wikinews in a web application](examples/wikinews/README.md) indexes the articles of the Japanese Wikinews, and searches them from a browser by keywords, by vectors with sqlite-vec, and by the hybrid of the two. A switch turns the pairs on and off, which the extension indexes there.
 
 ### Measuring the weights
 
-The weights of the way OR + pairs of [the example](examples/README.md#search-with-dependency-pairs), 1 for a pair A and 0.05 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer, as lindera-tantivy measures its own ([its section "Measuring the weights"](https://github.com/lindera/lindera-tantivy#measuring-the-weights)). The questions of JQaRA come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL), so it is downloaded to run the measurement, and is not in this repository. The program in [`eval/`](eval/src/main.rs), a Cargo project of its own that CI neither builds nor runs, measures them:
+The weights of the way OR + pairs of [the example](examples/rust/README.md), 1 for a pair A and 0.05 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer, as lindera-tantivy measures its own ([its section "Measuring the weights"](https://github.com/lindera/lindera-tantivy#measuring-the-weights)). The questions of JQaRA come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL), so it is downloaded to run the measurement, and is not in this repository. The program in [`eval/`](eval/src/main.rs), a Cargo project of its own that CI neither builds nor runs, measures them:
 
 - As the evaluator of JQaRA does, it ranks the candidates of each question among themselves, each as its title and its text, in FTS5 tables of their own, with IPADIC: 1,667 questions with 100 candidates each in the split test, and 1,737 with 50 in the split dev.
 - The words and the pairs are those of the example, made by the same code, the module `pairs` of the package of the examples, `examples/rust`: an OR of the bunsetsu of the question, scored by `-bm25()` with the configuration of the example, and the pairs A and B of the question that a candidate has. A candidate that the OR does not find ranks last, as the example does not find it. Candidates of the same score are in the order of a hash of their ID: JQaRA lists the relevant ones near the top.
@@ -200,7 +200,7 @@ LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path e
 
 ## Index dependency pairs
 
-The example of [Search with dependency pairs](examples/README.md#search-with-dependency-pairs) makes the pairs itself, and keeps them in a plain table. The extension can also index them, in a table of FTS5 for each form of the pairs, next to a table of the words of the same text, as a schema of Tantivy gives each field an analyzer. Two arguments of `tokenize` make that possible ([Create table using FTS5 with Lindera tokenizer](#create-table-using-fts5-with-lindera-tokenizer)): `config`, which gives each table a configuration file of its own, and `query any`, with which a string of a query finds the documents with any of its tokens.
+The example of [Search with dependency pairs](examples/rust/README.md) makes the pairs itself, and keeps them in a plain table. The extension can also index them, in a table of FTS5 for each form of the pairs, next to a table of the words of the same text, as a schema of Tantivy gives each field an analyzer. Two arguments of `tokenize` make that possible ([Create table using FTS5 with Lindera tokenizer](#create-table-using-fts5-with-lindera-tokenizer)): `config`, which gives each table a configuration file of its own, and `query any`, with which a string of a query finds the documents with any of its tokens.
 
 Two configurations make the pairs with IPADIC: [`resources/lindera-dependency-pairs.yml`](resources/lindera-dependency-pairs.yml), whose pairs are of the form `頭痛>治す`, and [`resources/lindera-dependency-pairs-particle.yml`](resources/lindera-dependency-pairs-particle.yml), whose pairs are of the form `頭痛/を>治す`. Each puts the token filter `japanese_dependency_pair` after `japanese_dependency`, so the extension has to be built with the dependency filter and its model for IPADIC. The archives of the releases are built without them.
 
@@ -336,7 +336,7 @@ Run the tests of the library of the examples in Rust, which reads their document
 % make test-examples
 ```
 
-Compare the output of the example of [Search with dependency pairs](examples/README.md#search-with-dependency-pairs), with IPADIC, with the one that `examples/README.md` shows. The extension in `target/debug` has to be built with `embed-ipadic`, as `make dependency-pairs` builds it:
+Compare the output of the example of [Search with dependency pairs](examples/rust/README.md), with IPADIC, with the one that `examples/rust/README.md` shows. The extension in `target/debug` has to be built with `embed-ipadic`, as `make dependency-pairs` builds it:
 
 ```sh
 % make check-dependency-pairs

@@ -90,7 +90,7 @@ jobs:
 
   # The tests of the configurations of the other dictionaries, and of the dependency filter, are
   # behind the features they need, and so is the example of search with dependency pairs in
-  # examples/rust, whose output examples/README.md shows. What they check does not depend on the
+  # examples/rust, whose output examples/rust/README.md shows. What they check does not depend on the
   # platform, and the job above checks the extension itself on every platform, so one platform is
   # enough.
   test-features:
@@ -125,7 +125,7 @@ jobs:
         run: make test-examples
 
       # The example sets LINDERA_CONFIG_FILE itself, to its configuration for IPADIC.
-      - name: Compare the output of the example of dependency pairs with examples/README.md
+      - name: Compare the output of the example of dependency pairs with examples/rust/README.md
         run: make check-dependency-pairs LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
 
       # The statements name the configurations of the pairs, which the extension built above can
