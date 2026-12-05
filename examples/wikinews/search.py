@@ -46,6 +46,8 @@ Why two ways, and a hybrid of them:
 Japanese is written without spaces between the words, so the full-text search of SQLite (FTS5)
 cannot split it by itself. The extension of lindera-sqlite gives FTS5 a tokenizer that splits
 Japanese text into words with a dictionary: that is what makes the search by keywords work here.
+The dictionary, IPADIC, and the model of the dependencies are files that index.py downloads;
+the configurations of the three FTS5 tables name them by their paths (`write_configurations`).
 """
 
 import json
@@ -55,10 +57,9 @@ from pathlib import Path
 import sqlite_vec
 
 # The configuration of lindera_tokenizer for the table of the titles and the texts: that of the
-# other examples, with the IPADIC dictionary embedded in the extension. It keeps the nouns, the
-# verbs and the adjectives, and turns each into its base form: 起きた and 起きます are both
-# indexed as 起きる, so a query with one form finds a text with another, and particles such as
-# が and を, which every text has, are left out of the index.
+# other examples. It keeps the nouns, the verbs and the adjectives, and turns each into its base
+# form: 起きた and 起きます are both indexed as 起きる, so a query with one form finds a text with
+# another, and particles such as が and を, which every text has, are left out of the index.
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG = ROOT / "examples" / "ipadic.yml"
 
@@ -66,18 +67,27 @@ CONFIG = ROOT / "examples" / "ipadic.yml"
 # dependency pairs" of the README of the repository. Each runs the dependency filter of Lindera
 # and replaces the words by the pairs: of the form `頭痛>治す` for the first, and with the
 # particle, `頭痛/を>治す`, for the second. The extension has to be built with the dependency
-# filter and its model for them: the features embed-ipadic and embed-dependency-ipadic.
+# filter for them: the feature dependency.
 PAIRS_CONFIG = ROOT / "resources" / "lindera-dependency-pairs.yml"
 PARTICLES_CONFIG = ROOT / "resources" / "lindera-dependency-pairs-particle.yml"
 
-# The three FTS5 tables, each with the configuration of its tokenizer. They index the same
-# titles and texts, each in its own way, as three fields with three analyzers would in a search
-# engine.
+# The three FTS5 tables, each with the configuration of its tokenizer as the repository has it.
+# They index the same titles and texts, each in its own way, as three fields with three
+# analyzers would in a search engine.
 INDEXES = {
     "articles_fts": CONFIG,
     "articles_pairs": PAIRS_CONFIG,
     "articles_particles": PARTICLES_CONFIG,
 }
+
+# Where the configurations of the repository say that the dictionary, and the model of the
+# dependency filter, are: inside the extension, which is so when it is built with the features
+# embed-ipadic and embed-dependency-ipadic. The example reads the two from files instead, which
+# index.py downloads, so that the extension is small and quick to build, and so that the
+# dictionary can be changed without building again. `write_configurations` puts the paths of
+# the files in place of this value.
+EMBEDDED = "embedded://ipadic"
+BACKSLASH = chr(92)
 
 # What the keywords add to the score of an article, with the dependencies on, for each pair of
 # the query that it has: 1 for a pair without the particle, and 0.05 more when it has the pair
@@ -159,8 +169,55 @@ def tokenize_option(config):
     return f"\"lindera_tokenizer config '{path}'\""
 
 
-def create_schema(connection, dimension):
-    """Makes the tables of an empty database, for embeddings of `dimension` numbers."""
+def write_configurations(directory, dictionary, model):
+    """Writes into `directory` the configurations of the three indexes, for the dictionary at
+    `dictionary` and the model of the dependency filter at `model`, and gives the path of the
+    configuration of each index.
+
+    Each is the configuration of the repository with two values changed: `dictionary:`, which
+    names the directory of a dictionary of Lindera, and `model:` of the dependency filter, which
+    names the file of its model. Everything else, the filters and their order, is as the
+    repository has it. `dictionary` and `model` may also be EMBEDDED, for an extension that was
+    built with the dictionary and the model inside.
+    """
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    values = {"dictionary": dictionary, "model": model}
+    for name, value in values.items():
+        if str(value) != EMBEDDED:
+            # A path that is not absolute would be read from the directory where the process
+            # that loads the extension runs, which is not always the same.
+            values[name] = Path(value).resolve()
+        # The value goes between double quotes in a file of YAML, where a quote or a backslash
+        # would mean something else.
+        if '"' in str(values[name]) or BACKSLASH in str(values[name]):
+            raise ValueError(f"a quote or a backslash in the path of the {name}: {values[name]}")
+    configurations = {}
+    for table, source in INDEXES.items():
+        text = Path(source).read_text(encoding="utf-8")
+        for name, value in values.items():
+            text = text.replace(f'{name}: "{EMBEDDED}"', f'{name}: "{value}"')
+        # The value must be gone, unless it was asked for: a configuration that kept it, because
+        # the file of the repository came to write it in another way, would fail later, and
+        # less clearly.
+        if EMBEDDED in text and EMBEDDED not in map(str, values.values()):
+            raise ValueError(f"{source} names {EMBEDDED} in a way that is not known here")
+        # The comments of the file of the repository come along, and speak of an embedded
+        # dictionary: a line at the top says what the copy is.
+        header = (
+            f"# Written by examples/wikinews for the table {table}: a copy of {Path(source).name} of the\n"
+            "# repository, with its dictionary and the model of its dependency filter as named below.\n"
+            "# The comments that follow are those of that file.\n"
+        )
+        configurations[table] = directory / f"{table}.yml"
+        configurations[table].write_text(header + text, encoding="utf-8")
+    return configurations
+
+
+def create_schema(connection, dimension, configurations):
+    """Makes the tables of an empty database, for embeddings of `dimension` numbers, with the
+    configuration of each index that `write_configurations` gave."""
+    options = {table: tokenize_option(configurations[table]) for table in INDEXES}
     connection.executescript(
         f"""
         -- The articles themselves. The tables below are indexes on them, and have the same id
@@ -179,15 +236,15 @@ def create_schema(connection, dimension):
         -- the index alone, and reads the title and the text from `articles` when it needs
         -- them, so the texts are not kept twice. `tokenize` is how it splits a text into words.
         CREATE VIRTUAL TABLE articles_fts USING fts5(title, text,
-            content = 'articles', content_rowid = 'id', tokenize = {tokenize_option(CONFIG)});
+            content = 'articles', content_rowid = 'id', tokenize = {options['articles_fts']});
 
         -- The indexes of the dependency pairs: the same as above, but that their tokenizers
         -- give the pairs of a text, such as 地震>起きる, in place of its words. A search for a
         -- pair is then a full-text search like any other.
         CREATE VIRTUAL TABLE articles_pairs USING fts5(title, text,
-            content = 'articles', content_rowid = 'id', tokenize = {tokenize_option(PAIRS_CONFIG)});
+            content = 'articles', content_rowid = 'id', tokenize = {options['articles_pairs']});
         CREATE VIRTUAL TABLE articles_particles USING fts5(title, text,
-            content = 'articles', content_rowid = 'id', tokenize = {tokenize_option(PARTICLES_CONFIG)});
+            content = 'articles', content_rowid = 'id', tokenize = {options['articles_particles']});
 
         -- Views of what the two indexes of the pairs hold: fts5vocab shows an FTS5 index as
         -- rows, here one row for each place where a token is, with the token in `term` and the
@@ -207,7 +264,7 @@ def create_schema(connection, dimension):
         """
     )
     # The configuration of each index, for `analyze`, which splits a query as the index does.
-    set_meta(connection, {f"config_{table}": Path(config).resolve() for table, config in INDEXES.items()})
+    set_meta(connection, {f"config_{table}": Path(configurations[table]).resolve() for table in INDEXES})
 
 
 def insert_articles(connection, articles, embeddings):

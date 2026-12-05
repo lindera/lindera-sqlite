@@ -1,9 +1,11 @@
 """The tests of the example of Wikinews. They need no embedding model: a fake one stands in.
 
 The tests of the database and of the server load the extension of lindera-sqlite, built with
-IPADIC and the dependency filter (the features embed-ipadic and embed-dependency-ipadic), from
-the path in LINDERA_SQLITE_EXTENSION, or from target/release or target/debug of the repository,
-and are skipped when there is none that makes the dependency pairs.
+the dependency filter, from the path in LINDERA_SQLITE_EXTENSION, or from target/release or
+target/debug of the repository. They read the dictionary and the model of the dependency filter
+that index.py downloaded into examples/wikinews/data/, or, with an extension that was built with
+them inside (the features embed-ipadic and embed-dependency-ipadic), those. The tests download
+nothing, and are skipped when no extension makes the dependency pairs either way.
 
 Run them from the root of the repository:
 
@@ -21,20 +23,33 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import index
 import search
 import server
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
+# The configurations of the tests are written here, and removed when the tests end.
+CONFIGURATIONS = tempfile.TemporaryDirectory()
 
-def makes_pairs(candidate):
-    """Whether the extension at `candidate` can make an FTS5 table of the dependency pairs: one
-    built without the dependency filter fails to."""
+
+def sources():
+    """The places where the dictionary and the model of the dependency filter may be: the files
+    that index.py downloaded, when both are there, then the inside of the extension."""
+    downloaded = index.resource_paths(index.lindera_version())
+    if all(path.exists() for path in downloaded):
+        yield "downloaded", downloaded
+    yield "embedded", (search.EMBEDDED, search.EMBEDDED)
+
+
+def makes_pairs(candidate, configurations):
+    """Whether the extension at `candidate` can make an FTS5 table of the dependency pairs with
+    `configurations`: one built without the dependency filter fails to, and so does one that
+    is told to read a dictionary that it does not have inside."""
     connection = search.connect(":memory:", candidate)
     try:
-        connection.execute(
-            f"CREATE VIRTUAL TABLE probe USING fts5(text, tokenize = {search.tokenize_option(search.PAIRS_CONFIG)})"
-        )
+        option = search.tokenize_option(configurations["articles_pairs"])
+        connection.execute(f"CREATE VIRTUAL TABLE probe USING fts5(text, tokenize = {option})")
         return True
     except sqlite3.OperationalError:
         return False
@@ -43,17 +58,22 @@ def makes_pairs(candidate):
 
 
 def extension():
-    """The built extension of lindera-sqlite that makes the dependency pairs, or None."""
+    """The built extension of lindera-sqlite that makes the dependency pairs, with the
+    configurations that it makes them with, or None twice."""
     candidates = [os.environ.get("LINDERA_SQLITE_EXTENSION")] + [
         ROOT / "target" / profile / "liblindera_sqlite.so" for profile in ("release", "debug")
     ]
     for candidate in candidates:
-        if candidate and Path(candidate).is_file() and makes_pairs(candidate):
-            return Path(candidate)
-    return None
+        if not candidate or not Path(candidate).is_file():
+            continue
+        for name, (dictionary, model) in sources():
+            configurations = search.write_configurations(Path(CONFIGURATIONS.name) / name, dictionary, model)
+            if makes_pairs(candidate, configurations):
+                return Path(candidate), configurations
+    return None, None
 
 
-EXTENSION = extension()
+EXTENSION, CONFIGURATION_FILES = extension()
 
 # The articles of the tests, as `read_dump` gives them.
 ARTICLES = [
@@ -86,7 +106,7 @@ def build(database):
     """Makes the database of the tests at `database`."""
     embedder = FakeEmbedder()
     connection = search.connect(database, EXTENSION)
-    search.create_schema(connection, embedder.dimension)
+    search.create_schema(connection, embedder.dimension, CONFIGURATION_FILES)
     search.insert_articles(
         connection, ARTICLES, embedder.documents([search.document_text(article) for article in ARTICLES])
     )
@@ -110,6 +130,49 @@ class ReadDumpTest(unittest.TestCase):
             list(search.read_dump(lines)),
             [{"id": 1, "title": "記事", "text": "本文 です。", "categories": ["日本"], "created": "2024-01-01T00:00:00Z"}],
         )
+
+
+class WriteConfigurationsTest(unittest.TestCase):
+    def test_names_the_dictionary_and_the_model_by_their_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            configurations = search.write_configurations(directory, "/somewhere/ipadic", "/somewhere/dependency.model")
+            self.assertEqual(set(configurations), set(search.INDEXES))
+            texts = {table: Path(file).read_text(encoding="utf-8") for table, file in configurations.items()}
+        for table, text in texts.items():
+            with self.subTest(table=table):
+                self.assertIn('dictionary: "/somewhere/ipadic"', text)
+                self.assertNotIn(search.EMBEDDED, text)
+        # The table of the words has no dependency filter, and so no model.
+        self.assertNotIn("dependency.model", texts["articles_fts"])
+        for table in ("articles_pairs", "articles_particles"):
+            with self.subTest(table=table):
+                self.assertIn('model: "/somewhere/dependency.model"', texts[table])
+
+    def test_changes_nothing_else_of_the_configurations_of_the_repository(self):
+        with tempfile.TemporaryDirectory() as directory:
+            configurations = search.write_configurations(directory, search.EMBEDDED, search.EMBEDDED)
+            for table, source in search.INDEXES.items():
+                with self.subTest(table=table):
+                    written = Path(configurations[table]).read_text(encoding="utf-8")
+                    original = Path(source).read_text(encoding="utf-8")
+                    # The copy is the file of the repository after a header of comments.
+                    self.assertTrue(written.endswith(original))
+                    header = written[: -len(original)]
+                    self.assertTrue(all(line.startswith("#") for line in header.splitlines()))
+
+    def test_refuses_a_path_that_would_break_the_configuration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                search.write_configurations(directory, '/some"where', "/somewhere/dependency.model")
+
+
+class LinderaVersionTest(unittest.TestCase):
+    def test_is_a_version_that_names_the_archives_of_a_release(self):
+        version = index.lindera_version()
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        dictionary, model = index.resource_paths(version, Path("/data"))
+        self.assertEqual(dictionary, Path(f"/data/lindera-{version}/lindera-ipadic"))
+        self.assertEqual(model, Path(f"/data/lindera-{version}/lindera-dependency-ipadic/dependency.model"))
 
 
 class RrfTest(unittest.TestCase):

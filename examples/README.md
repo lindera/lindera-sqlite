@@ -597,11 +597,11 @@ What the check does not measure:
 
 ## Search Wikinews in a web application
 
-[`examples/wikinews/`](wikinews/) is a small web application in Python: it puts the articles of the Japanese [Wikinews](https://ja.wikinews.org/) into one SQLite database, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two. Where the other examples print tables for 20 handmade documents, this one is something to use, on some thousands of real articles, and its code is commented for a reader who is new to full-text search and to vector search. With a switch on the page, the search by keywords also counts the dependency pairs of the query, which the extension indexes. CI does not run it.
+[`examples/wikinews/`](wikinews/) is a small web application in Python: it puts the articles of the Japanese [Wikinews](https://ja.wikinews.org/) into one SQLite database, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two. Where the other examples print tables for 20 handmade documents, this one is something to use, on some thousands of real articles, and its code is commented for a reader who is new to full-text search and to vector search. With a switch on the page, the search by keywords also counts the dependency pairs of the query, which the extension indexes. Unlike the other examples, it reads the dictionary and the model of the dependency filter from files, which it downloads, and not from inside the extension. CI does not run it.
 
 | File | Contents |
 | --- | --- |
-| [`index.py`](wikinews/index.py) | Downloads the dump of Wikinews and makes the database: the articles, the FTS5 indexes of the words and of the dependency pairs, and the embeddings |
+| [`index.py`](wikinews/index.py) | Downloads the dump of Wikinews, the dictionary and the model of the dependency filter, and makes the database: the articles, the FTS5 indexes of the words and of the dependency pairs, and the embeddings |
 | [`server.py`](wikinews/server.py) | The HTTP server, made with `http.server` of the standard library: the page, and a JSON API |
 | [`search.py`](wikinews/search.py) | What the two share: the tables, and the three ways to search. Start reading here |
 | [`static/index.html`](wikinews/static/index.html) | The page, in plain JavaScript |
@@ -610,7 +610,7 @@ What the check does not measure:
 
 ### How it searches
 
-The database has `articles` with the rows, and indexes on them: `articles_fts`, an FTS5 table with `lindera_tokenizer` and [`ipadic.yml`](ipadic.yml); `articles_pairs` and `articles_particles`, two FTS5 tables with the configurations of [Index dependency pairs](../README.md#index-dependency-pairs), whose tokens are the dependency pairs of a text, `首相>表明` in the first and `首相/が>表明`, with the particle, in the second; and `articles_vec`, a `vec0` table of [sqlite-vec](https://github.com/asg017/sqlite-vec) with one embedding of [cl-nagoya/ruri-v3-30m](https://huggingface.co/cl-nagoya/ruri-v3-30m), 256 numbers, for each article, made of its title and its text.
+The database has `articles` with the rows, and indexes on them: `articles_fts`, an FTS5 table with `lindera_tokenizer` and the filters of [`ipadic.yml`](ipadic.yml); `articles_pairs` and `articles_particles`, two FTS5 tables with the filters of the configurations of [Index dependency pairs](../README.md#index-dependency-pairs), whose tokens are the dependency pairs of a text, `首相>表明` in the first and `首相/が>表明`, with the particle, in the second; and `articles_vec`, a `vec0` table of [sqlite-vec](https://github.com/asg017/sqlite-vec) with one embedding of [cl-nagoya/ruri-v3-30m](https://huggingface.co/cl-nagoya/ruri-v3-30m), 256 numbers, for each article, made of its title and its text.
 
 | Way | Ranking |
 | --- | --- |
@@ -632,16 +632,35 @@ The Python has to load extensions into its `sqlite3`, as [Compare with vector se
 python3 -m venv .venv
 .venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -r examples/wikinews/requirements.txt
-cargo build --release --features=embed-ipadic,embed-dependency-ipadic
+cargo build --release --features=dependency
 .venv/bin/python examples/wikinews/index.py --extension target/release/liblindera_sqlite.so
 .venv/bin/python examples/wikinews/server.py --extension target/release/liblindera_sqlite.so
 ```
 
 Then open <http://127.0.0.1:8000/>. The server listens on the loopback address alone unless `--host` says otherwise; it has no authentication, and answers one search at a time.
 
-`index.py` downloads the latest dump of the search index of the Japanese Wikinews from <https://dumps.wikimedia.org/other/cirrus_search_index/>, which has the text of each page without its markup, into `examples/wikinews/data/`, and the embedding model, about 150 MB, from the Hugging Face Hub. With the dump of 20261129, a file of 6.4 MB with 4,613 pages, it indexed the 4,111 that have a text, the others being redirects, in 249 seconds on a Ryzen AI Max+ 395, without a GPU, and made a database of 47 MB, with 292,770 different pairs without the particle. Before the example had the indexes of the pairs, the same took 167 and 186 seconds in two runs, and the database was 34 MB. The model reads up to 2,048 tokens of an article, which cuts 13 of those articles. `--limit 200` indexes the first 200 articles alone, to try the example quickly. `--force` makes the database again when it is there. The database names the configurations of its three FTS5 tables by their paths, so make it again when the repository moves.
+The extension is built with the dependency filter alone, `--features=dependency`, and has no dictionary inside: it is 3.7 MB, where the build with `embed-ipadic` and `embed-dependency-ipadic` is 58 MB. `index.py` downloads the dictionary, IPADIC, and the model of the dependency filter for it, from the [release of Lindera](https://github.com/lindera/lindera/releases) of the version of the build, which it reads in `Cargo.lock`: `lindera-ipadic-7.3.0.zip`, 10.5 MB, and `lindera-dependency-ipadic-7.3.0.zip`, 2.9 MB, which unpack to 52 MB in `examples/wikinews/data/lindera-7.3.0/`. A dictionary and the code that reads it have to be of the same version; `--lindera-version` names another. It then writes the configurations of the three FTS5 tables into `examples/wikinews/data/config/`: those of the repository, with the paths of the two in place of `embedded://ipadic`:
 
-The tests take the extension, built with the same features, from `target/release` or `target/debug`, or from the path in `LINDERA_SQLITE_EXTENSION`:
+```yaml
+segmenter:
+  mode: "normal"
+  dictionary: "/path/to/examples/wikinews/data/lindera-7.3.0/lindera-ipadic"
+  keep_whitespace: false
+
+token_filters:
+  - kind: "japanese_dependency"
+    args:
+      model: "/path/to/examples/wikinews/data/lindera-7.3.0/lindera-dependency-ipadic/dependency.model"
+  - kind: "japanese_dependency_pair"
+    args:
+      form: "word"
+```
+
+`--dictionary` and `--dependency-model` give a dictionary and a model at hand instead of the download. With `embedded://ipadic` for both, the example runs on an extension built with `--features=embed-ipadic,embed-dependency-ipadic`, as the other examples do. The database, the pairs and the scores of the searches below are the same either way.
+
+`index.py` also downloads the latest dump of the search index of the Japanese Wikinews from <https://dumps.wikimedia.org/other/cirrus_search_index/>, which has the text of each page without its markup, into `examples/wikinews/data/`, and the embedding model, about 150 MB, from the Hugging Face Hub. With the dump of 20261129, a file of 6.4 MB with 4,613 pages, it indexed the 4,111 that have a text, the others being redirects, in 247 and 241 seconds in two runs on a Ryzen AI Max+ 395, without a GPU, and made a database of 47 MB, with 292,770 different pairs without the particle; with the embedded dictionary, the same took 249 seconds. Before the example had the indexes of the pairs, it took 167 and 186 seconds in two runs, and the database was 34 MB. The model reads up to 2,048 tokens of an article, which cuts 13 of those articles. `--limit 200` indexes the first 200 articles alone, to try the example quickly. `--force` makes the database again when it is there. The database names the configurations of its three FTS5 tables by their paths, and they name the dictionary and the model by theirs, so make it again when the repository moves.
+
+The tests take the extension, built with the same feature, from `target/release` or `target/debug`, or from the path in `LINDERA_SQLITE_EXTENSION`. They download nothing: they read the dictionary and the model that `index.py` downloaded, so run it first, with `--limit 20` for a short run. Without them, the tests of the database and of the server are skipped, unless the extension has the two inside:
 
 ```shell
 .venv/bin/python -m unittest discover -s examples/wikinews -v
