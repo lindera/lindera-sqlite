@@ -6,17 +6,23 @@ The dump is the latest of https://dumps.wikimedia.org/other/cirrus_search_index/
 text of each article without its markup. It is kept in examples/wikinews/data/, and is not
 downloaded again when it is there; --dump gives files that are at hand instead.
 
-Run it from the root of the repository, with the extension built with IPADIC and the dependency
-filter (cargo build --release --features=embed-ipadic,embed-dependency-ipadic):
+The tokenizer needs a dictionary, and the dependency filter a model. The script downloads both,
+IPADIC and the model for it, from the release of Lindera of the version that the extension was
+built with, into examples/wikinews/data/ too. So the extension needs neither inside it, and is
+built with the dependency filter alone (cargo build --release --features=dependency).
+
+Run it from the root of the repository:
 
     python examples/wikinews/index.py --extension target/release/liblindera_sqlite.so
 
 What it does, in the order of `main`:
 
 1. finds the latest dump in the listing of the server, and downloads it;
-2. reads the articles out of it (`search.read_dump`);
-3. loads the embedding model;
-4. makes the tables (`search.create_schema`), and for each article writes the row, the words
+2. downloads the dictionary and the model of the dependency filter (`resources`), and writes
+   the configurations of the tokenizers that name them (`search.write_configurations`);
+3. reads the articles out of the dump (`search.read_dump`);
+4. loads the embedding model;
+5. makes the tables (`search.create_schema`), and for each article writes the row, the words
    and the dependency pairs of its title and its text into the FTS5 indexes, and its embedding
    (`search.insert_articles`).
 
@@ -30,6 +36,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 import search
@@ -48,6 +55,17 @@ INDEX = "jawikinews_content"
 # to say what it is in the header User-Agent, and may refuse one that does not. If you run the
 # example often, give your own with --user-agent, with a way to reach you.
 USER_AGENT = "wikinews-search-example/1.0 (a script that downloads one dump of jawikinews)"
+
+# The files that Lindera publishes with each of its releases, for the version `{version}`. Among
+# them are its dictionaries, built, and the models of its dependency filter, one for each
+# dictionary. A dictionary and the code that reads it have to be of the same version: the format
+# of the files may change from one to the next.
+RELEASE = "https://github.com/lindera/lindera/releases/download/v{version}/"
+
+# The archive of each of the two, and the file or the directory inside it that a configuration
+# names: for the dictionary the directory itself, for the model one file of it.
+DICTIONARY = ("lindera-ipadic-{version}.zip", "lindera-ipadic")
+DEPENDENCY_MODEL = ("lindera-dependency-ipadic-{version}.zip", "lindera-dependency-ipadic/dependency.model")
 
 # The longest input of the embedding model, in tokens: the rest of a longer article is not
 # embedded. With 2048, 13 of the 4,111 articles of the dump of 20261129 are cut; with 512, more
@@ -116,6 +134,57 @@ def download(urls, directory, user_agent):
     return paths
 
 
+def lindera_version():
+    """The version of Lindera that the extension is built with.
+
+    Cargo writes the versions that a build really took into Cargo.lock, so that file is right
+    when it is there. Before the first build it is not: then the version is the one that
+    Cargo.toml asks for, which a build takes unless a later one has come out.
+    """
+    lock = search.ROOT / "Cargo.lock"
+    if lock.is_file():
+        found = re.search(r'^name = "lindera"\nversion = "([^"]+)"', lock.read_text(encoding="utf-8"), re.M)
+        if found:
+            return found.group(1)
+    found = re.search(r'^lindera = "([^"]+)"', (search.ROOT / "Cargo.toml").read_text(encoding="utf-8"), re.M)
+    if not found:
+        sys.exit("the version of lindera is in neither Cargo.lock nor Cargo.toml: give --lindera-version")
+    return found.group(1)
+
+
+def resource_paths(version, directory=DATA):
+    """Where the dictionary and the model of the dependency filter of Lindera `version` are,
+    once `resources` has downloaded them into `directory`."""
+    unpacked = directory / f"lindera-{version}"
+    return unpacked / DICTIONARY[1], unpacked / DEPENDENCY_MODEL[1]
+
+
+def resources(version, directory, user_agent, wanted=(True, True)):
+    """Downloads the dictionary and the model of the dependency filter of Lindera `version` into
+    `directory`, but for what is there, and gives their paths. `wanted` tells which of the two
+    to download: the caller has the other at hand."""
+    dictionary, model = resource_paths(version, directory)
+    for (archive, _), path, want in ((DICTIONARY, dictionary, wanted[0]), (DEPENDENCY_MODEL, model, wanted[1])):
+        if not want:
+            continue
+        if path.exists():
+            print(f"{path} is there already")
+            continue
+        url = RELEASE.format(version=version) + archive.format(version=version)
+        try:
+            (downloaded,) = download([url], directory, user_agent)
+        except urllib.error.HTTPError as error:
+            sys.exit(f"{url}: {error}. Is {version} the version of Lindera of the build? --lindera-version gives another")
+        # An archive of ZIP holds files under their paths. extractall writes them under the
+        # directory it is given, and makes a path that would lead out of it, such as one with
+        # `..`, stay inside.
+        with zipfile.ZipFile(downloaded) as files:
+            files.extractall(path=directory / f"lindera-{version}")
+        if not path.exists():
+            sys.exit(f"{downloaded} has no {path.name}")
+    return dictionary, model
+
+
 def articles_of(paths):
     """The articles of the files of a dump, compressed with bzip2 or not."""
     for path in paths:
@@ -138,6 +207,9 @@ def main():
     parser.add_argument("--max-tokens", type=int, default=MAX_TOKENS, help=f"the longest input of the model, in tokens (default: {MAX_TOKENS})")
     parser.add_argument("--batch-size", type=int, default=16, help="the number of articles that the model takes at a time (default: 16)")
     parser.add_argument("--limit", type=int, help="index the first articles of the dump alone, to try the example")
+    parser.add_argument("--lindera-version", help="the version of Lindera whose dictionary and dependency model are downloaded (default: that of the build)")
+    parser.add_argument("--dictionary", help=f"the directory of a dictionary at hand, or {search.EMBEDDED} for an extension built with embed-ipadic, instead of a download")
+    parser.add_argument("--dependency-model", help=f"the file of a model of the dependency filter at hand, or {search.EMBEDDED} for an extension built with embed-dependency-ipadic, instead of a download")
     parser.add_argument("--user-agent", default=USER_AGENT, help="the User-Agent of the download")
     parser.add_argument("--force", action="store_true", help="make the database again when it is there already")
     args = parser.parse_args()
@@ -152,6 +224,16 @@ def main():
         _, urls = latest_dump(args.user_agent)
         paths = download(urls, DATA, args.user_agent)
     date = re.search(r"-(\d{8})-", paths[0].name)
+
+    # The dictionary and the model: those that were given, or else those of the release of
+    # Lindera. The configurations that name them go beside the database, which names them in
+    # turn, so that server.py finds them without being told.
+    dictionary, dependency_model = args.dictionary, args.dependency_model
+    if dictionary is None or dependency_model is None:
+        version = args.lindera_version or lindera_version()
+        downloaded = resources(version, DATA, args.user_agent, (dictionary is None, dependency_model is None))
+        dictionary, dependency_model = dictionary or downloaded[0], dependency_model or downloaded[1]
+    configurations = search.write_configurations(args.database.parent / "config", dictionary, dependency_model)
 
     articles = list(articles_of(paths))
     if args.limit is not None:
@@ -170,7 +252,7 @@ def main():
     partial = args.database.with_name(args.database.name + ".part")
     partial.unlink(missing_ok=True)
     connection = search.connect(partial, args.extension)
-    search.create_schema(connection, embedder.dimension)
+    search.create_schema(connection, embedder.dimension, configurations)
     search.set_meta(
         connection,
         {
@@ -180,6 +262,8 @@ def main():
             "query_prefix": args.query_prefix,
             "document_prefix": args.document_prefix,
             "max_tokens": args.max_tokens,
+            "dictionary": dictionary,
+            "dependency_model": dependency_model,
         },
     )
 
