@@ -158,6 +158,8 @@ Run the first one with IPADIC:
 
 The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](#index-dependency-pairs).
 
+Another example is a web application: [Search Wikinews in a web application](examples/README.md#search-wikinews-in-a-web-application) indexes the articles of the Japanese Wikinews, and searches them from a browser by keywords, by vectors with sqlite-vec, and by the hybrid of the two. A switch turns the pairs on and off, which the extension indexes there.
+
 ### Measuring the weights
 
 The weights of the way OR + pairs of [the example](examples/README.md#search-with-dependency-pairs), 1 for a pair A and 0.05 for a pair B, are measured on [JQaRA](https://huggingface.co/datasets/hotchpotch/JQaRA), a set of Japanese quiz questions, each with candidate passages of Wikipedia judged relevant when they have the answer, as lindera-tantivy measures its own ([its section "Measuring the weights"](https://github.com/lindera/lindera-tantivy#measuring-the-weights)). The questions of JQaRA come from [JAQKET](https://sites.google.com/view/project-aio/dataset) (CC BY-SA 4.0), and its passages from Wikipedia (CC BY-SA 4.0 or GFDL), so it is downloaded to run the measurement, and is not in this repository. The program in [`eval/`](eval/src/main.rs), a Cargo project of its own that CI neither builds nor runs, measures them:
