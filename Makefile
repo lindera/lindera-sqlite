@@ -75,12 +75,12 @@ dependency-pairs: ## Build the extension and run the example of search with depe
 	cargo build --features=embed-$(DICTIONARY)
 	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=embed-$(DICTIONARY),embed-dependency-$(DICTIONARY) -- $(DICTIONARY)
 
-# examples/README.md shows the output of the example with IPADIC in the code block between two
+# examples/rust/README.md shows the output of the example with IPADIC in the code block between two
 # markers, which awk prints. The extension has to be built with IPADIC already, in
 # LINDERA_SQLITE_LIB_DIR.
-check-dependency-pairs: ## Compare the output of the example of dependency pairs, with IPADIC, with examples/README.md
+check-dependency-pairs: ## Compare the output of the example of dependency pairs, with IPADIC, with examples/rust/README.md
 	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo run --quiet --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=$(EXAMPLES_FEATURES) > target/dependency_pairs.txt
-	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' examples/README.md | diff -u - target/dependency_pairs.txt
+	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' examples/rust/README.md | diff -u - target/dependency_pairs.txt
 
 # The test runs the statements and the query of the section "Index dependency pairs" of README.md,
 # and compares the output with the one the section shows. The extension has to be built with

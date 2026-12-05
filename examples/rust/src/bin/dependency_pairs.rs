@@ -13,9 +13,9 @@
 //! condition. lindera-tantivy has an example of the same kind,
 //! `examples/dependency_pairs.rs`.
 //!
-//! The section "Search with dependency pairs" of `examples/README.md` shows
-//! the output and how to read it. The first argument chooses the dictionary,
-//! `ipadic` (the default) or `unidic`. The extension has to embed the
+//! `examples/rust/README.md` shows the output and how to read it. The first
+//! argument chooses the dictionary, `ipadic` (the default) or `unidic`. The
+//! extension has to embed the
 //! dictionary, and the build of the example the dictionary and its model. From
 //! the root of the repository, run it with IPADIC:
 //!
