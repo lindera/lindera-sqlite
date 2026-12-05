@@ -138,7 +138,7 @@
 
   <form id="form" role="search">
     <div class="query">
-      <input type="search" id="q" name="q" lang="ja" maxlength="500" autocomplete="off" aria-label="Query" placeholder="地震による津波の被害" autofocus>
+      <input type="search" id="q" name="q" lang="ja" maxlength="500" autocomplete="off" aria-label="Query" placeholder="電車が車と衝突した" autofocus>
       <button type="submit">Search</button>
     </div>
     <div class="options">
@@ -187,9 +187,9 @@
 // Queries to try: the first two have the words of the articles, the last two say it in others.
 // The keywords find an article by the words it has; the vectors find it by what it means. So
 // the last two show what the vectors add, and the first two what the keywords are good at.
-// The third is a sentence, whose words depend on each other: try it with the switch 係り受け on
-// and off, and see which articles have the pairs of the query.
-const EXAMPLES = ["地震 津波", "プロ野球 日本シリーズ", "首相が辞任を表明した", "宇宙へ人を運ぶ乗り物の打ち上げ", "お金の価値が下がって物の値段が上がる"];
+// The two in the middle are sentences, whose words depend on each other: try them with the
+// switch 係り受け on and off, and see which articles have the pairs of the query.
+const EXAMPLES = ["地震 津波", "プロ野球 日本シリーズ", "首相が辞任を表明した", "電車が車と衝突した", "宇宙へ人を運ぶ乗り物の打ち上げ", "お金の価値が下がって物の値段が上がる"];
 
 const form = document.getElementById("form");
 const input = document.getElementById("q");
