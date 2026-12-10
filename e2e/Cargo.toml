@@ -2,14 +2,23 @@
 name = "lindera-sqlite-e2e"
 version = "0.0.0"
 edition = "2024"
-description = "Loads the lindera-sqlite extension into SQLite, in end-to-end tests"
+description = "Loads the lindera-sqlite extension into SQLite, or links lindera-sqlite into the process, in end-to-end tests"
 license = "MIT"
 publish = false
 
 # This is a package of its own, and not a test of lindera-sqlite: Cargo would unify the features of
-# libsqlite3-sys, and rusqlite does not compile with the `loadable_extension` of lindera-sqlite.
+# libsqlite3-sys, and rusqlite does not compile with the `loadable_extension` that the feature
+# `extension` of lindera-sqlite, on by default, turns on.
 [dependencies]
 rusqlite = { version = "0.43.0", features = ["bundled", "load_extension"] }
+
+# lindera-sqlite without its loadable extension, which the tests in_process and
+# in_process_auto_extension link into the process and register on the bundled SQLite of rusqlite,
+# as an application does. It embeds IPADIC, which the tests make their tokenizer of with Lindera.
+lindera-sqlite = { path = "..", default-features = false, features = [
+    "embed-ipadic",
+], optional = true }
+lindera = { version = "7.3.0", optional = true }
 
 # The documents and the queries of the examples, which the test dependency_pair_indexes searches
 # with the statements of the README. It takes no feature of the examples, so no Lindera.
@@ -21,7 +30,20 @@ lindera-sqlite-examples = { path = "../examples/rust" }
 # (the features embed-ipadic and embed-dependency-ipadic of lindera-sqlite), which the test
 # dependency_pair_indexes needs. It compiles nothing of Lindera here.
 dependency-pair-indexes = []
+# Links lindera-sqlite into the process for the tests in_process and in_process_auto_extension,
+# which need neither the built extension nor a configuration file.
+in-process = ["dep:lindera-sqlite", "dep:lindera"]
 
 [[test]]
 name = "dependency_pair_indexes"
 required-features = ["dependency-pair-indexes"]
+
+[[test]]
+name = "in_process"
+required-features = ["in-process"]
+
+# A test binary of its own: `sqlite3_auto_extension` takes effect on every connection that the
+# process opens after it, which would reach the tests of in_process in the same process.
+[[test]]
+name = "in_process_auto_extension"
+required-features = ["in-process"]

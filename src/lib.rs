@@ -58,6 +58,24 @@
 //! SELECT * FROM example WHERE content MATCH '検索';
 //! ```
 //!
+//! ### Linking into a Rust Application
+//!
+//! Without the feature `extension`, on by default, the crate links into an application that links
+//! SQLite, such as one with the bundled SQLite of rusqlite, and registers the tokenizer with a
+//! [`Tokenizer`] that the application makes, with no configuration file:
+//! `register_tokenizer(db, tokenizer)` on the connection `db` (`sqlite3*`), and
+//! `register_auto_extension(tokenizer)` on every connection that the process opens after it.
+//!
+//! ```toml
+//! [dependencies]
+//! lindera = "7.3"
+//! lindera-sqlite = { version = "7", default-features = false, features = ["embed-ipadic"] }
+//! rusqlite = { version = "0.43", features = ["bundled"] }
+//! ```
+//!
+//! The feature `extension` turns on the feature `loadable_extension` of libsqlite3-sys for the
+//! whole build, with which rusqlite does not compile.
+//!
 //! ## Architecture
 //!
 //! This library provides a C ABI interface for SQLite to use Lindera as a custom FTS5 tokenizer.
@@ -72,6 +90,9 @@ extern crate alloc;
 mod common;
 #[cfg(feature = "extension")]
 mod extension;
+mod fts5;
+#[cfg(not(feature = "extension"))]
+mod in_process;
 
 use std::path::Path;
 
@@ -80,6 +101,8 @@ use libc::{c_char, c_int, c_uchar, c_void};
 use lindera::analysis::tokenizer::{Tokenizer, TokenizerBuilder};
 
 pub use crate::common::*;
+#[cfg(not(feature = "extension"))]
+pub use crate::in_process::{register_auto_extension, register_tokenizer};
 
 /// Loads and initializes a Lindera tokenizer.
 ///
@@ -161,7 +184,10 @@ pub fn load_tokenizer_from(path: &Path) -> Result<Tokenizer, c_int> {
 /// `lindera_tokenizer`:
 ///
 /// - `config <path>`: the configuration file of the table. A relative path is read from the
-///   working directory of the process. Without it, the file that `LINDERA_CONFIG_FILE` names.
+///   working directory of the process. Without it, the file that `LINDERA_CONFIG_FILE` names, or,
+///   on a connection that an application registered the tokenizer on with a tokenizer of its own
+///   (`register_tokenizer` or `register_auto_extension` without the feature `extension`), a clone
+///   of that tokenizer.
 /// - `query any`: the tokens of a string of a query go to one position, as synonyms of one
 ///   another, so that the string finds the documents with any of them, in place of the phrase of
 ///   them. FTS5 then counts, for the IDF of the string, the documents with any of its tokens.
@@ -178,6 +204,16 @@ pub fn load_tokenizer_from(path: &Path) -> Result<Tokenizer, c_int> {
 /// not make a tokenizer. FTS5 reports any of them as `error in tokenizer constructor`, so the
 /// cause goes to the standard error.
 pub fn tokenizer_from_arguments(arguments: &[&str]) -> Result<Fts5Tokenizer, c_int> {
+    tokenizer_from_arguments_with(arguments, None)
+}
+
+/// Makes the tokenizer of a table from the arguments of its option `tokenize`, as
+/// [`tokenizer_from_arguments`] does, with a clone of `registered`, when it is given, in place of
+/// the configuration of `LINDERA_CONFIG_FILE`. The argument `config` takes the place of either.
+pub(crate) fn tokenizer_from_arguments_with(
+    arguments: &[&str],
+    registered: Option<&Tokenizer>,
+) -> Result<Fts5Tokenizer, c_int> {
     let fail = |message: String| {
         eprintln!("lindera_tokenizer: {message}");
         SQLITE_ERROR
@@ -207,9 +243,11 @@ pub fn tokenizer_from_arguments(arguments: &[&str]) -> Result<Fts5Tokenizer, c_i
             return Err(fail(format!("the argument {word:?} is given twice")));
         }
     }
-    let tokenizer = match config {
-        Some(path) => load_tokenizer_from(Path::new(path))?,
-        None => load_tokenizer()?,
+    let tokenizer = match (config, registered) {
+        (Some(path), _) => load_tokenizer_from(Path::new(path))?,
+        // The clone shares the dictionary, which Lindera keeps behind an `Arc`.
+        (None, Some(registered)) => registered.clone(),
+        (None, None) => load_tokenizer()?,
     };
     Ok(Fts5Tokenizer {
         tokenizer,
@@ -616,6 +654,44 @@ mod tests {
         assert_ne!(
             surfaces(&mut from_config, input),
             surfaces(&mut from_environment, input)
+        );
+    }
+
+    /// A table on a connection that an application registered a tokenizer on takes a clone of
+    /// it, in place of the configuration of `LINDERA_CONFIG_FILE`, unless `config` names one.
+    #[cfg(all(feature = "embed-ipadic", feature = "embed-unidic"))]
+    #[test]
+    fn it_takes_the_registered_tokenizer_unless_config_names_a_configuration() {
+        // LINDERA_CONFIG_FILE names the IPADIC configuration, and the registered tokenizer is the
+        // UniDic one, which tokenizes the input differently.
+        let registered = fts5_tokenizer_from("lindera-unidic.yml").tokenizer;
+        let mut unidic = fts5_tokenizer_from("lindera-unidic.yml");
+        let mut ipadic = fts5_tokenizer_from("lindera.yml");
+        let input = "Linderaは形態素解析エンジンです。";
+        assert_ne!(surfaces(&mut unidic, input), surfaces(&mut ipadic, input));
+
+        let mut from_registered =
+            tokenizer_from_arguments_with(&["query", "any"], Some(&registered))
+                .expect("the registered tokenizer");
+        assert!(from_registered.query_any);
+        assert_eq!(
+            surfaces(&mut from_registered, input),
+            surfaces(&mut unidic, input)
+        );
+
+        let path = config_path("lindera.yml");
+        let path = path.to_str().expect("a path in UTF-8");
+        let mut from_config =
+            tokenizer_from_arguments_with(&["config", path], Some(&registered)).expect("config");
+        assert_eq!(
+            surfaces(&mut from_config, input),
+            surfaces(&mut ipadic, input)
+        );
+
+        // The registered tokenizer does not make wrong arguments right.
+        assert_eq!(
+            tokenizer_from_arguments_with(&["bogus"], Some(&registered)).err(),
+            Some(SQLITE_ERROR)
         );
     }
 

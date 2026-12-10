@@ -88,6 +88,15 @@ jobs:
           LINDERA_SQLITE_LIB_DIR: "${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
         run: cargo test --manifest-path e2e/Cargo.toml
 
+      # lindera-sqlite without its loadable extension, linked into the process of the tests with the
+      # bundled SQLite of rusqlite, as an application does, which links differently on each
+      # platform. The tests check that the variables of the configuration are not set, so `env -u`
+      # removes the one of the job, as `make e2e-in-process` does; bash has `env` on Windows too.
+      - name: Register the tokenizer in the process
+        if: matrix.platform.skip_test_run != true
+        shell: bash
+        run: env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
+
   # The tests of the configurations of the other dictionaries, and of the dependency filter, are
   # behind the features they need, and so is the example of search with dependency pairs in
   # examples/rust, whose output examples/rust/README.md shows. What they check does not depend on the
@@ -133,10 +142,10 @@ jobs:
       - name: Run the statements and the query of the indexes of dependency pairs in README.md
         run: make check-dependency-pair-indexes LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
 
-  # clippy on all targets, with the features of each of the two jobs of tests above, on the
-  # package e2e, and on the examples in Rust, and rustdoc, all with warnings as errors. What they check does not
-  # depend on the platform, so one platform is enough. The targets of the Makefile hold the
-  # commands, so that they run the same locally.
+  # clippy on all targets, with the features of each of the two jobs of tests above, without the
+  # loadable extension, on the package e2e, and on the examples in Rust, and rustdoc, all with
+  # warnings as errors. What they check does not depend on the platform, so one platform is enough.
+  # The targets of the Makefile hold the commands, so that they run the same locally.
   lint:
     name: Lint
     needs: [format]
@@ -161,6 +170,9 @@ jobs:
 
       - name: Run clippy with the features of the tests of the configurations
         run: make lint-features
+
+      - name: Run clippy without the loadable extension
+        run: make lint-in-process
 
       - name: Run clippy on the end-to-end tests
         run: make lint-e2e
