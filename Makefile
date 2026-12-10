@@ -10,9 +10,9 @@ HOSTNAME ?= $(shell hostname)
 # filter, which test-features runs and lint-features lints.
 TEST_FEATURES := embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
 
-# The features of the package e2e for its test `dependency_pair_indexes`, which lint-e2e lints it
-# with.
-E2E_FEATURES := dependency-pair-indexes
+# The features of the package e2e for its test `dependency_pair_indexes` and for its tests of
+# lindera-sqlite in the process, which lint-e2e lints it with.
+E2E_FEATURES := dependency-pair-indexes,in-process
 
 # The features of the package of the examples in Rust for the Lindera of its example
 # `dependency_pairs` with IPADIC, which check-dependency-pairs runs it with and lint-examples lints
@@ -45,11 +45,17 @@ lint-e2e: ## Run clippy on all targets of the package e2e, with warnings as erro
 lint-examples: ## Run clippy on all targets of the examples in Rust, with warnings as errors
 	cargo clippy --manifest-path examples/rust/Cargo.toml --all-targets --features=$(EXAMPLES_FEATURES) -- -D warnings
 
-# rustdoc runs twice. The first pass documents the public items only, as docs.rs publishes them,
-# and fails on a public item that links to a private one. The second adds the private items, whose
-# documentation the first does not read. Both with the default features, which docs.rs builds the
-# crate with.
+lint-in-process: ## Run clippy on all targets without the loadable extension (no default features), with warnings as errors
+	cargo clippy --all-targets --no-default-features --features=embed-ipadic -- -D warnings
+
+# rustdoc runs in each of the two modes of the crate: without the default features, as docs.rs
+# builds it, with the functions that register the tokenizer in the process, and with the feature
+# `extension` of the loadable extension. In each mode, the first pass documents the public items
+# only and fails on a public item that links to a private one, or to an item of the other mode. The
+# second adds the private items, whose documentation the first does not read.
 check-docs: ## Check the documentation with rustdoc, with warnings as errors
+	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --no-default-features
+	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --no-default-features --document-private-items
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
 
@@ -67,6 +73,13 @@ test-features: ## Run the tests of the IPADIC, UniDic and JUMAN configurations a
 e2e: ## Load the extension into SQLite and test it
 	cargo build --features=embed-cjk
 	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml
+
+# The tests link lindera-sqlite without its loadable extension into their process, with the
+# bundled SQLite of rusqlite, and register the tokenizer, which they make in code. They run without
+# the variables of the configuration, so that the tokenizer of a table can only be the registered
+# one, and check that the variables are not set.
+e2e-in-process: ## Link lindera-sqlite into the process, register the tokenizer on SQLite, and test it
+	env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
 
 test-examples: ## Run the tests of the library of the examples in Rust
 	cargo test --manifest-path examples/rust/Cargo.toml
