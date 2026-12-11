@@ -30,7 +30,7 @@ fn it_needs_a_configuration_without_the_variables() {
         .expect_err("a table without a configuration should not be created");
     match &error {
         Error::SqliteFailure(failure, message) => {
-            assert_eq!(failure.extended_code, SQLITE_ERROR, "{error}");
+            assert_eq!(failure.extended_code.get(), SQLITE_ERROR, "{error}");
             assert!(
                 message
                     .as_deref()
