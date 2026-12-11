@@ -42,18 +42,18 @@ cargo build --release --features=dependency
 
 Then open <http://127.0.0.1:8000/>. The server listens on the loopback address alone unless `--host` says otherwise; it has no authentication, and answers one search at a time.
 
-The extension is built with the dependency filter alone, `--features=dependency`, and has no dictionary inside: it is 3.7 MB, where the build with `embed-ipadic` and `embed-dependency-ipadic` is 58 MB. `index.py` downloads the dictionary, IPADIC, and the model of the dependency filter for it, from the [release of Lindera](https://github.com/lindera/lindera/releases) of the version of the build, which it reads in `Cargo.lock`: `lindera-ipadic-7.3.0.zip`, 10.5 MB, and `lindera-dependency-ipadic-7.3.0.zip`, 2.9 MB, which unpack to 52 MB in `examples/wikinews/data/lindera-7.3.0/`. A dictionary and the code that reads it have to be of the same version; `--lindera-version` names another. It then writes the configurations of the three FTS5 tables into `examples/wikinews/data/config/`: those of the repository, with the paths of the two in place of `embedded://ipadic`:
+The extension is built with the dependency filter alone, `--features=dependency`, and has no dictionary inside: it is 3.7 MB, where the build with `embed-ipadic` and `embed-dependency-ipadic` is 58 MB. `index.py` downloads the dictionary, IPADIC, and the model of the dependency filter for it, from the [release of Lindera](https://github.com/lindera/lindera/releases) of the version of the build, which it reads in `Cargo.lock`: `lindera-ipadic-7.4.1.zip`, 10.5 MB, and `lindera-dependency-ipadic-7.4.1.zip`, 2.9 MB, which unpack to 52 MB in `examples/wikinews/data/lindera-7.4.1/`. A dictionary and the code that reads it have to be of the same version; `--lindera-version` names another. It then writes the configurations of the three FTS5 tables into `examples/wikinews/data/config/`: those of the repository, with the paths of the two in place of `embedded://ipadic`:
 
 ```yaml
 segmenter:
   mode: "normal"
-  dictionary: "/path/to/examples/wikinews/data/lindera-7.3.0/lindera-ipadic"
+  dictionary: "/path/to/examples/wikinews/data/lindera-7.4.1/lindera-ipadic"
   keep_whitespace: false
 
 token_filters:
   - kind: "japanese_dependency"
     args:
-      model: "/path/to/examples/wikinews/data/lindera-7.3.0/lindera-dependency-ipadic/dependency.model"
+      model: "/path/to/examples/wikinews/data/lindera-7.4.1/lindera-dependency-ipadic/dependency.model"
   - kind: "japanese_dependency_pair"
     args:
       form: "word"
