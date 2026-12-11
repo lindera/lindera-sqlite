@@ -11,7 +11,7 @@ It is a loadable extension of SQLite, and a crate that an application in Rust li
 Every [release](https://github.com/lindera/lindera-sqlite/releases) publishes a per-platform, per-dictionary archive containing the shared library and a `lindera.yml` matching the dictionary that archive embedded. Unpack it and point `LINDERA_CONFIG_FILE` at that file:
 
 ```sh
-% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.3.0.zip
+% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.1.zip
 % export LINDERA_CONFIG_FILE=./lindera.yml
 ```
 
@@ -319,12 +319,12 @@ Notes:
 
 ## Link into a Rust application
 
-An application in Rust can link lindera-sqlite into its own binary, with the SQLite that rusqlite bundles, in place of loading the extension from a file. It turns off the default features of lindera-sqlite, which make the loadable extension, and registers the tokenizer with a tokenizer of Lindera that it makes in code, with no configuration file. lindera-sqlite has the functions from the release after 7.3.0.
+An application in Rust can link lindera-sqlite into its own binary, with the SQLite that rusqlite bundles, in place of loading the extension from a file. It turns off the default features of lindera-sqlite, which make the loadable extension, and registers the tokenizer with a tokenizer of Lindera that it makes in code, with no configuration file. lindera-sqlite has the functions from 7.4.1.
 
 ```toml
 [dependencies]
-lindera = "7.3"
-lindera-sqlite = { version = "7", default-features = false, features = ["embed-ipadic"] }
+lindera = "7.4"
+lindera-sqlite = { version = "7.4.1", default-features = false, features = ["embed-ipadic"] }
 rusqlite = { version = "0.43", features = ["bundled"] }
 ```
 

@@ -262,7 +262,7 @@ The limits, as the output shows them:
 - A pair does not need the other words of the query: B5 駅に近い公園で遊んだ, without ホテル, gains 1.05 from its pairs, as B2 does, and A7 猫が人を噛んだ, without 犬, gains 1.05, as A4 does. With these documents, neither comes above a document with every word.
 - The order that the pairs give depends on how high the words score, and that depends on the engine and on the documents. The IDF of `bm25()` of FTS5 is `log((N - n + 0.5) / (n + 0.5))`, for N documents of which n have the word, floored at 1e-6 when n is half of N or more, where Tantivy has `ln(1 + (N - n + 0.5) / (n + 0.5))`. With these documents, Tantivy scores the words higher (lindera/lindera-tantivy#125). The weights here are measured with FTS5 ([Measuring the weights](../../README.md#measuring-the-weights)), and those of lindera-tantivy, 0.25 for a pair A and 0.5 for a pair B, with Tantivy.
 - Other words of the same meaning do not match: 近く in B4 is not 近い, and 効く in C6 is not 治す. Only OR finds them.
-- The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.72% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.3.0/docs/src/lindera-dependency/parsing.md#accuracy)).
+- The analysis is not always right: finding the bunsetsu from the morphemes, the model for IPADIC gives the right head for 84.72% to 86.11% of them (the section "Accuracy" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.4.1/docs/src/lindera-dependency/parsing.md#accuracy)).
 
 The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](../../README.md#index-dependency-pairs).
 
@@ -286,4 +286,4 @@ The configuration for UniDic, [`examples/unidic.yml`](../unidic.yml), also keeps
       8.  0.73  A8 犬が吠えた。
 ```
 
-Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.3.0/docs/src/lindera-dependency/parsing.md#with-unidic)).
+Finding the bunsetsu from the morphemes, the model for `unidic` gives the right head for 84.81% to 86.00% of them, about as the model for IPADIC does (the section "With UniDic" of the [parsing docs of Lindera](https://github.com/lindera/lindera/blob/v7.4.1/docs/src/lindera-dependency/parsing.md#with-unidic)).
