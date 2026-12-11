@@ -3,7 +3,7 @@
 # the one that PyPI gives:
 #
 #     pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-lindera==7.4.1
+lindera==7.4.2
 sentence-transformers==6.3.0
 sqlite-vec==0.1.9
 transformers==5.24.1

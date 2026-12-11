@@ -69,7 +69,7 @@
 //! ```toml
 //! [dependencies]
 //! lindera = "7.4"
-//! lindera-sqlite = { version = "7.4.1", default-features = false, features = ["embed-ipadic"] }
+//! lindera-sqlite = { version = "7.4.2", default-features = false, features = ["embed-ipadic"] }
 //! rusqlite = { version = "0.44", features = ["bundled"] }
 //! ```
 //!

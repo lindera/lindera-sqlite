@@ -1,6 +1,6 @@
 [package]
 name = "lindera-sqlite"
-version = "7.4.1"
+version = "7.4.2"
 edition = "2024"
 description = "Lindera tokenizer for SQLite FTS5 extention"
 documentation = "https://docs.rs/lindera-sqlite"
@@ -36,7 +36,7 @@ embed-cjk = [
     "embed-ipadic",
     "embed-ko-dic",
     "embed-jieba",
-] # Include CJK dictionaries (IPADIC, ko-dic, Jieba). Mirrors lindera 7.4.1's
+] # Include CJK dictionaries (IPADIC, ko-dic, Jieba). Mirrors lindera 7.4.2's
 # `embed-cjk`; re-check this composition when bumping the lindera dependency.
 
 # The token filter `japanese_dependency`, which writes a dependency analysis on each token. FTS5
@@ -87,7 +87,7 @@ libc = { version = "0.2.191", default-features = false, features = [] }
 # passes to a loadable extension with the feature `extension`, and of the linked SQLite without it
 libsqlite3-sys = { version = "0.41.0" }
 
-lindera = "7.4.1"
+lindera = "7.4.2"
 
 [dev-dependencies]
 criterion = "0.8.2"
