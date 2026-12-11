@@ -14,7 +14,7 @@ publish = false
 # it. The extension embeds a Lindera of its own, chosen by the features of lindera-sqlite.
 [dependencies]
 lindera = { version = "7.4.1", optional = true }
-rusqlite = { version = "0.43.0", features = ["bundled", "load_extension"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "load_extension"] }
 
 # The features of the Lindera of the module `pairs`, which the extension does not see. The example
 # needs `dependency`, and the dictionary and the model it runs with.

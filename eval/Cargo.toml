@@ -22,7 +22,7 @@ parquet = { version = "60.2.0", default-features = false, features = [
     "snap",
     "zstd",
 ] }
-rusqlite = { version = "0.43.0", features = ["bundled", "load_extension"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "load_extension"] }
 
 [profile.release]
 debug = false

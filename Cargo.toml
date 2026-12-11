@@ -85,7 +85,7 @@ panic = "abort"   # Abort on panic for smaller binary and faster code
 libc = { version = "0.2.191", default-features = false, features = [] }
 # Pre-generated bindings (no libclang at build time) of SQLite: of the table of routines SQLite
 # passes to a loadable extension with the feature `extension`, and of the linked SQLite without it
-libsqlite3-sys = { version = "0.40.0" }
+libsqlite3-sys = { version = "0.41.0" }
 
 lindera = "7.4.1"
 

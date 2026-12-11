@@ -70,7 +70,7 @@
 //! [dependencies]
 //! lindera = "7.4"
 //! lindera-sqlite = { version = "7.4.1", default-features = false, features = ["embed-ipadic"] }
-//! rusqlite = { version = "0.43", features = ["bundled"] }
+//! rusqlite = { version = "0.44", features = ["bundled"] }
 //! ```
 //!
 //! The feature `extension` turns on the feature `loadable_extension` of libsqlite3-sys for the

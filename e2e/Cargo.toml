@@ -10,7 +10,7 @@ publish = false
 # libsqlite3-sys, and rusqlite does not compile with the `loadable_extension` that the feature
 # `extension` of lindera-sqlite, on by default, turns on.
 [dependencies]
-rusqlite = { version = "0.43.0", features = ["bundled", "load_extension"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "load_extension"] }
 
 # lindera-sqlite without its loadable extension, which the tests in_process and
 # in_process_auto_extension link into the process and register on the bundled SQLite of rusqlite,

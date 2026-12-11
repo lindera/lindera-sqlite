@@ -315,7 +315,7 @@ Notes:
 - With `query any`, FTS5 takes the tokens of a string as synonyms of one term: for its IDF, it counts the documents with any of them, and a document scores by how many of them it has, whichever they are. An OR of the bunsetsu of the query, as the example writes it, scores each word with an IDF of its own.
 - The limits of the example hold: the passive (A5 has `犬/に>噛む`), the negation (C4), a pair that raises a document without a word of the query (B5, and A7 above A3), and other words of the same meaning (B4 and C6 have no pair of their queries).
 - The weights of the statement, the pairs once and the pairs with a particle twice, order the documents of the example, whose groups are on different subjects. On JQaRA, whose candidates of a question are on its subject, nearly every candidate has a word of the question, so the words of `query any` score near 0, and no weight of the pairs helps ([Measuring the weights](#measuring-the-weights)). To rank documents on one subject, the example, with an OR of the bunsetsu and a constant for each pair, does better.
-- The statements and the query give this output with SQLite 3.46.1 and with 3.54.1, the version that rusqlite bundles.
+- The statements and the query give this output with SQLite 3.46.1 and with 3.55.0, the version that rusqlite bundles.
 
 ## Link into a Rust application
 
@@ -325,7 +325,7 @@ An application in Rust can link lindera-sqlite into its own binary, with the SQL
 [dependencies]
 lindera = "7.4"
 lindera-sqlite = { version = "7.4.1", default-features = false, features = ["embed-ipadic"] }
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 ```
 
 `register_tokenizer` registers `lindera_tokenizer` on one connection:
@@ -377,8 +377,8 @@ Both print `日本語の全文検索`, and the binary needs no shared library of
 - The index of a table in a database file is made with the registered tokenizer, so every process that opens the file has to register the same tokenizer, as every process that loads the extension has to name the same configuration.
 - The tokenizer can have the character filters and token filters of a configuration: the `TokenizerBuilder` of Lindera makes one from a configuration in code, and `lindera_sqlite::load_tokenizer_from` from a file.
 - The functions return the result code of SQLite when the registration fails, such as `SQLITE_MISUSE` for a null connection or an SQLite older than 3.20.0.
-- The application uses the same Lindera 7 as lindera-sqlite, so that the `Tokenizer` it makes is the type that the functions take, and a rusqlite of the libsqlite3-sys of lindera-sqlite, 0.40, as rusqlite 0.43 is: Cargo links one libsqlite3-sys into a build, and fails to resolve the dependencies of an application with another.
-- With the default features of lindera-sqlite left on, they turn on the feature `loadable_extension` of libsqlite3-sys for the whole build, and rusqlite does not compile: `error[E0308]: mismatched types` in `rusqlite-0.43.0/src/auto_extension.rs`.
+- The application uses the same Lindera 7 as lindera-sqlite, so that the `Tokenizer` it makes is the type that the functions take, and a rusqlite of the libsqlite3-sys of lindera-sqlite, 0.41, as rusqlite 0.44 is: Cargo links one libsqlite3-sys into a build, and fails to resolve the dependencies of an application with another. lindera-sqlite 7.4.1 is on libsqlite3-sys 0.40, as rusqlite 0.43 is, and Cargo picks it for an application on rusqlite 0.43.
+- With the default features of lindera-sqlite left on, they turn on the feature `loadable_extension` of libsqlite3-sys for the whole build, and rusqlite does not compile: `error[E0308]: mismatched types` in `rusqlite-0.44.0/src/auto_extension.rs`.
 
 ## Test
 
