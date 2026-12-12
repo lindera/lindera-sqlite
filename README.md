@@ -11,7 +11,7 @@ It is a loadable extension of SQLite, and a crate that an application in Rust li
 Every [release](https://github.com/lindera/lindera-sqlite/releases) publishes a per-platform, per-dictionary archive containing the shared library and a `lindera.yml` matching the dictionary that archive embedded. Unpack it and point `LINDERA_CONFIG_FILE` at that file:
 
 ```sh
-% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.1.zip
+% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.2.zip
 % export LINDERA_CONFIG_FILE=./lindera.yml
 ```
 
@@ -170,7 +170,7 @@ The weights of the way OR + pairs of [the example](examples/rust/README.md), 1 f
 - The words and the pairs are those of the example, made by the same code, the module `pairs` of the package of the examples, `examples/rust`: an OR of the bunsetsu of the question, scored by `-bm25()` with the configuration of the example, and the pairs A and B of the question that a candidate has. A candidate that the OR does not find ranks last, as the example does not find it. Candidates of the same score are in the order of a hash of their ID: JQaRA lists the relevant ones near the top.
 - It compares four ways: the words alone; the words plus a constant for each pair, as the example; the words plus the BM25 of the pairs times a weight, from FTS5 tables of the pairs; and the words times 1 plus a weight for each pair.
 - For each way, the weights for the pairs A and B with the best nDCG@10 on dev, each among six values, or eight for the constants, are measured on test. p is that of a paired randomization test of the nDCG@10 of each question against the words alone, with 10,000 rounds.
-- The bunsetsu and the pairs come from the analysis of the dependencies of Lindera, so the numbers change with its version: the tables are those of Lindera 7.4.1. With 7.2.0, six of their rows differed. A half-width mark at the end of a question, such as the `?` of 何という?, was a bunsetsu of its own then, and the OR of the words found every candidate with it. Lindera 7.3.0 reads such a mark as the end of the bunsetsu before it ([its release notes](https://github.com/lindera/lindera/releases/tag/v7.3.0)).
+- The bunsetsu and the pairs come from the analysis of the dependencies of Lindera, so the numbers change with its version: the tables are those of Lindera 7.4.2. With 7.2.0, six of their rows differed. A half-width mark at the end of a question, such as the `?` of 何という?, was a bunsetsu of its own then, and the OR of the words found every candidate with it. Lindera 7.3.0 reads such a mark as the end of the bunsetsu before it ([its release notes](https://github.com/lindera/lindera/releases/tag/v7.3.0)).
 
 | Way | Weights | nDCG@10 on dev | nDCG@10 on test | MRR@10 on test | p against the words alone |
 | --- | --- | --- | --- | --- | --- |
@@ -325,7 +325,7 @@ An application in Rust can link lindera-sqlite into its own binary, with the SQL
 ```toml
 [dependencies]
 lindera = "7.4"
-lindera-sqlite = { version = "7.4.1", default-features = false, features = ["embed-ipadic"] }
+lindera-sqlite = { version = "7.4.2", default-features = false, features = ["embed-ipadic"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 ```
 
