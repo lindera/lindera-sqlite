@@ -2,6 +2,10 @@
 
 [`examples/wikinews/`](./) is a small web application in Python: it puts the articles of the Japanese [Wikinews](https://ja.wikinews.org/) into one SQLite database, and searches them from a page in a browser, by keywords, by vectors, and by the hybrid of the two. Where the other examples print tables for 20 handmade documents, this one is something to use, on some thousands of real articles, and its code is commented for a reader who is new to full-text search and to vector search. With a switch on the page, the search by keywords also counts the dependency pairs of the query, which the extension indexes. Unlike the other examples, it reads the dictionary and the model of the dependency filter from files, which it downloads, and not from inside the extension. CI does not run it.
 
+![The page with the first three results of the hybrid for 首相が辞任を表明した: each shows its places in the rankings of the keywords and of the vectors, and the dependency pairs it has](search.png)
+
+The page after a search by the hybrid, with the dump of 20261213. The articles in the picture are from [Wikinews](https://ja.wikinews.org/), under the [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) license.
+
 | File | Contents |
 | --- | --- |
 | [`index.py`](index.py) | Downloads the dump of Wikinews, the dictionary and the model of the dependency filter, and makes the database: the articles, the FTS5 indexes of the words and of the dependency pairs, and the embeddings |
@@ -132,4 +136,4 @@ The API gives the same as JSON. `GET /api/search?q=首相が辞任を表明し�
 
 ## The articles
 
-The text of Wikinews is under the [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) license, as the site states. The repository has none of it: `index.py` downloads the dump, and `.gitignore` leaves `examples/wikinews/data/` out. The page names Wikinews and the license, and links each result to its article.
+The text of Wikinews is under the [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) license, as the site states. The repository has none of it but the excerpts in the picture above: `index.py` downloads the dump, and `.gitignore` leaves `examples/wikinews/data/` out. The page names Wikinews and the license, and links each result to its article.
