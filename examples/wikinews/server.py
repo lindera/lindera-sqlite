@@ -12,7 +12,7 @@ machine: it listens on the loopback address unless --host says otherwise, and an
 at a time.
 
 Run it from the root of the repository, with the extension built with the dependency
-filter (cargo build --release --features=dependency):
+filter (make build FEATURES=dependency):
 
     python examples/wikinews/server.py --extension target/release/liblindera_sqlite.so
 

@@ -39,7 +39,7 @@ The Python has to load extensions into its `sqlite3`, as [Compare with vector se
 python3 -m venv .venv
 .venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -r examples/wikinews/requirements.txt
-cargo build --release --features=dependency
+make build FEATURES=dependency
 .venv/bin/python examples/wikinews/index.py --extension target/release/liblindera_sqlite.so
 .venv/bin/python examples/wikinews/server.py --extension target/release/liblindera_sqlite.so
 ```

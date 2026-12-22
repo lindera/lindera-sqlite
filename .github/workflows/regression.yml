@@ -29,15 +29,9 @@ jobs:
           target: ${{ matrix.platform.target }}
           components: rustfmt, clippy
 
+      # The root, e2e, examples/rust and eval, which are packages of their own.
       - name: Check format
-        run: cargo fmt --all -- --check
-
-      # `e2e` and `examples/rust` are packages of their own, which `cargo fmt --all` does not cover.
-      - name: Check format of the end-to-end tests
-        run: cargo fmt --manifest-path e2e/Cargo.toml -- --check
-
-      - name: Check format of the examples in Rust
-        run: cargo fmt --manifest-path examples/rust/Cargo.toml -- --check
+        run: make check-format
 
   test:
     name: Test
@@ -182,3 +176,7 @@ jobs:
 
       - name: Check documentation
         run: make check-docs
+
+      # The awk of help, on the awk of Linux.
+      - name: Show help
+        run: make help

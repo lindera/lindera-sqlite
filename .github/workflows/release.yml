@@ -31,8 +31,9 @@ jobs:
           target: ${{ matrix.platform.target }}
           components: rustfmt, clippy
 
+      # The root, e2e, examples/rust and eval, which are packages of their own.
       - name: Check format
-        run: cargo fmt --all -- --check
+        run: make check-format
 
   test:
     name: Test
@@ -261,7 +262,8 @@ jobs:
         run: |
           LINDERA_SQLITE_VERSION=$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name=="lindera-sqlite") | .version')
           LINDERA_SQLITE_VERSIONS=$(curl -s -XGET https://crates.io/api/v1/crates/lindera-sqlite | jq -r 'select(.versions != null) | .versions[].num')
-          if echo ${LINDERA_SQLITE_VERSIONS} | grep ${LINDERA_SQLITE_VERSION} >/dev/null; then
+          # One version to a line, matched whole and as a fixed string: 7.4.2 is not in 7.4.20.
+          if printf '%s\n' "${LINDERA_SQLITE_VERSIONS}" | grep -Fxq "${LINDERA_SQLITE_VERSION}"; then
             echo "lindera-sqlite ${LINDERA_SQLITE_VERSION} has already published"
           else
             cargo publish

@@ -9,7 +9,7 @@ downloaded again when it is there; --dump gives files that are at hand instead.
 The tokenizer needs a dictionary, and the dependency filter a model. The script downloads both,
 IPADIC and the model for it, from the release of Lindera of the version that the extension was
 built with, into examples/wikinews/data/ too. So the extension needs neither inside it, and is
-built with the dependency filter alone (cargo build --release --features=dependency).
+built with the dependency filter alone (make build FEATURES=dependency).
 
 Run it from the root of the repository:
 

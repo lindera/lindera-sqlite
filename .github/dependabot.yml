@@ -4,13 +4,16 @@
 
 version: 2
 updates:
-  # Rust crate and its end-to-end test (Cargo.lock is not committed).
+  # The Rust crate, its end-to-end tests, the examples in Rust and the
+  # evaluation, each with a Cargo.lock of its own.
   # Minor and patch updates are grouped into a single PR to reduce noise;
   # major updates still get individual PRs for careful review.
   - package-ecosystem: cargo
     directories:
       - /
       - /e2e
+      - /examples/rust
+      - /eval
     schedule:
       interval: daily
     commit-message:

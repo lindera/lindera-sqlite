@@ -23,7 +23,7 @@ curl -LO https://github.com/lindera/lindera/releases/download/v7.4.2/lindera-ipa
 curl -LO https://github.com/lindera/lindera/releases/download/v7.4.2/lindera-dependency-ipadic-7.4.2.zip
 unzip lindera-ipadic-7.4.2.zip
 unzip lindera-dependency-ipadic-7.4.2.zip
-cargo build --release --features=embed-ipadic
+make build FEATURES=embed-ipadic
 .venv/bin/python examples/python/compare.py --extension target/release/liblindera_sqlite.so --dictionary lindera-ipadic --model lindera-dependency-ipadic/dependency.model
 ```
 

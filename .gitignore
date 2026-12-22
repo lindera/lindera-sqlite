@@ -6,8 +6,6 @@
 
 target
 
-Cargo.lock
-
 *.db
 
 # The dump and the database of the example of Wikinews.
