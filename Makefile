@@ -154,12 +154,14 @@ build: ## Build the extension in release mode
 	$(MAKE) release
 
 # debug and release build the extension with the features in FEATURES, in target/debug and in
-# target/release.
+# target/release. release builds the cdylib alone, as the Release workflow does: with the rlib of
+# crate-type in Cargo.toml in the same call of rustc, as cargo build has it, cargo leaves out the
+# LTO of the release profile, without a warning.
 debug: ## Build the extension in debug mode
 	cargo build --features=$(FEATURES)
 
 release: ## Build the extension in release mode, the last step of build
-	cargo build --release --features=$(FEATURES)
+	cargo rustc --release --lib --crate-type cdylib --features=$(FEATURES)
 
 # test runs the tests of the crate, and those of the library of the examples in Rust, which reads
 # their documents and queries.

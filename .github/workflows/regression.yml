@@ -70,16 +70,17 @@ jobs:
       - name: Run test
         run: cargo test --target "${{ matrix.platform.target }}" --features=embed-cjk ${{ matrix.platform.skip_test_run == true && '--no-run' || '' }}
 
+      # The extension as release.yml builds it, on each of its platforms, so that the next step
+      # loads what a release ships. -v shows in the log that rustc gets -C lto.
       - name: Build extension
-        if: matrix.platform.skip_test_run != true
-        run: cargo build --target "${{ matrix.platform.target }}" --features=embed-cjk
+        run: cargo rustc -v --release --lib --crate-type cdylib --target "${{ matrix.platform.target }}" --features=embed-cjk
 
       # The test runs in the directory of its package, so both paths are absolute.
       - name: Load extension into SQLite
         if: matrix.platform.skip_test_run != true
         env:
           LINDERA_CONFIG_FILE: "${{ github.workspace }}/resources/lindera.yml"
-          LINDERA_SQLITE_LIB_DIR: "${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
+          LINDERA_SQLITE_LIB_DIR: "${{ github.workspace }}/target/${{ matrix.platform.target }}/release"
         run: cargo test --manifest-path e2e/Cargo.toml
 
       # lindera-sqlite without its loadable extension, linked into the process of the tests with the

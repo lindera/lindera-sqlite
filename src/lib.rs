@@ -15,7 +15,7 @@
 //! ### Building the Extension
 //!
 //! ```bash
-//! cargo build --release --features=embed-cjk
+//! cargo rustc --release --lib --crate-type cdylib --features=embed-cjk
 //! ```
 //!
 //! ### Setting Up Configuration
