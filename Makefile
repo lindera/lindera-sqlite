@@ -193,6 +193,9 @@ e2e-release: ## Build the extension in release mode, and run the end-to-end test
 	$(MAKE) release FEATURES=embed-cjk
 	$(MAKE) test_release
 
+bench: ## Run benchmarks
+	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk
+
 # tag reads the version once, in the shell, and stops when cargo or jq gives no version, rather
 # than make the tag v.
 tag: ## Make a new tag for the current version, which starts the Release workflow
@@ -212,8 +215,8 @@ help: ## Show help
 ### Targets of lindera-sqlite only
 #############################################
 
-# lindera-duckdb has no features for lint-features and test-features to work on, and no benchmarks
-# for bench, until lindera/lindera-duckdb#8 and lindera/lindera-duckdb#9 give it the same targets.
+# lindera-duckdb has no features for lint-features and test-features to work on, until
+# lindera/lindera-duckdb#8 gives it the same targets.
 
 ##@ Targets of lindera-sqlite only
 
@@ -238,6 +241,3 @@ test-features: ## Run the tests and the checks that need the features of the dic
 	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' examples/rust/README.md | diff -u - target/dependency_pairs.txt
 	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml --features=dependency-pair-indexes --test dependency_pair_indexes
 	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path eval/Cargo.toml
-
-bench: ## Run benchmarks
-	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk
