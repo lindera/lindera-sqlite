@@ -176,3 +176,7 @@ jobs:
 
       - name: Check documentation
         run: make check-docs
+
+      # The awk of help, on the awk of Linux.
+      - name: Show help
+        run: make help

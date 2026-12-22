@@ -396,6 +396,12 @@ Run the unit tests, and load the built extension into SQLite to index and search
 % make e2e
 ```
 
+`make e2e` builds the extension in debug mode, in `target/debug`. Run the same tests on the extension built in release mode, in `target/release`, with:
+
+```sh
+% make e2e-release
+```
+
 The tests of the UniDic and JUMAN configurations and of the dependency filter are behind the features they need. Run them, with the test of the IPADIC configuration, with:
 
 ```sh
@@ -440,3 +446,5 @@ Check the format of the four packages of the repository, the root, `e2e`, `examp
 % make lint-examples
 % make check-docs
 ```
+
+The root, `e2e`, `examples/rust` and `eval` each have a `Cargo.lock`, which the repository tracks. The lint and test targets of the root and of `examples/rust`, which use no other package of the repository by path, `make check-docs` included, run cargo with `--locked`: they build with the versions in `Cargo.lock`, and stop, rather than update it, when `Cargo.toml` needs other versions.
