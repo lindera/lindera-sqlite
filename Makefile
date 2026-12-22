@@ -226,13 +226,18 @@ lint-features: ## Run clippy on all targets with the features of test-features, 
 # examples/rust/README.md, which awk prints; the example sets LINDERA_CONFIG_FILE itself, to its
 # configuration for IPADIC. It then runs the test `dependency_pair_indexes` of e2e, which runs the
 # statements and the query of the section "Index dependency pairs" of README.md, and compares the
-# output with the one there.
+# output with the one there. Last, it runs the tests of eval, the program of "Measuring the weights"
+# in README.md, which builds only with IPADIC and the model of its dependency filter: one of them
+# computes, on that build, the features of the documents of the example, and checks them against
+# the outputs of the example and of the section. They run last, so that a change of the example or
+# of the section fails first the checks above, whose diff shows it.
 test-features: ## Run the tests and the checks that need the features of the dictionaries and the dependency filter
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --locked --features=$(TEST_FEATURES)
 	$(MAKE) debug FEATURES=$(TEST_FEATURES)
 	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --quiet --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=$(EXAMPLES_FEATURES) > target/dependency_pairs.txt
 	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' examples/rust/README.md | diff -u - target/dependency_pairs.txt
 	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml --features=dependency-pair-indexes --test dependency_pair_indexes
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path eval/Cargo.toml
 
 bench: ## Run benchmarks
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk

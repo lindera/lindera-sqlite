@@ -118,10 +118,11 @@ jobs:
           target: ${{ matrix.platform.target }}
 
       # The tests, the build of the extension with their features, the comparison of the output of
-      # the example of dependency pairs with examples/rust/README.md, and the statements and the
-      # query of the indexes of dependency pairs in README.md, which name the configurations of the
-      # pairs that the extension can load: it embeds IPADIC and the model of the dependency filter
-      # for it.
+      # the example of dependency pairs with examples/rust/README.md, the statements and the query
+      # of the indexes of dependency pairs in README.md, and the tests of eval, one of which
+      # computes the features of the documents of the example and checks them against the outputs
+      # of both. The statements name the configurations of the pairs that the extension can load:
+      # it embeds IPADIC and the model of the dependency filter for it.
       - name: Run test
         run: make test-features
 
