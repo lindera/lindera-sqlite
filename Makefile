@@ -19,6 +19,10 @@ E2E_FEATURES := dependency-pair-indexes,in-process
 # it with.
 EXAMPLES_FEATURES := embed-ipadic,embed-dependency-ipadic
 
+# The features that build builds the extension with: embed-cjk, as the archive lindera-sqlite of a
+# release, by default. "Build extension" in README.md lists the dictionaries of the others.
+FEATURES ?= embed-cjk
+
 # The dictionary that dependency-pairs runs the example `dependency_pairs` with: ipadic or unidic.
 DICTIONARY ?= ipadic
 
@@ -78,8 +82,8 @@ check-docs: ## Check the documentation with rustdoc, with warnings as errors
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items
 
-build: ## Build the project
-	cargo build --release --features=embed-cjk
+build: ## Build the extension in release mode, with the features in FEATURES (embed-cjk by default)
+	cargo build --release --features=$(FEATURES)
 
 test: ## Run tests
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --features=embed-cjk

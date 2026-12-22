@@ -52,7 +52,7 @@
 //! dependencies, and the two Parquet files of JQaRA:
 //!
 //! ```shell
-//! cargo build --release --features=embed-ipadic,embed-dependency-ipadic
+//! make build FEATURES=embed-ipadic,embed-dependency-ipadic
 //! LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path eval/Cargo.toml -- \
 //!     dev-00000-of-00001.parquet test-00000-of-00001.parquet
 //! ```
