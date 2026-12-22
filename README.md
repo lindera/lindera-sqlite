@@ -210,6 +210,8 @@ make build FEATURES=embed-ipadic,embed-dependency-ipadic
 LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path eval/Cargo.toml -- dev-00000-of-00001.parquet test-00000-of-00001.parquet
 ```
 
+`make test-features` ([Test](#test)) runs the tests of the program, without the files of JQaRA. One of them computes the features of the documents of the example for its first query, and checks them against the outputs of the example and of [Index dependency pairs](#index-dependency-pairs).
+
 ## Index dependency pairs
 
 The example of [Search with dependency pairs](examples/rust/README.md) makes the pairs itself, and keeps them in a plain table. The extension can also index them, in a table of FTS5 for each form of the pairs, next to a table of the words of the same text, as a schema of Tantivy gives each field an analyzer. Two arguments of `tokenize` make that possible ([Create table using FTS5 with Lindera tokenizer](#create-table-using-fts5-with-lindera-tokenizer)): `config`, which gives each table a configuration file of its own, and `query any`, with which a string of a query finds the documents with any of its tokens.
@@ -413,7 +415,7 @@ The tests of the UniDic and JUMAN configurations and of the dependency filter ar
 % make test-features
 ```
 
-It also builds the extension with those features, in `target/debug`, and runs on it the example of [Search with dependency pairs](examples/rust/README.md) with IPADIC, whose output it compares with the one that `examples/rust/README.md` shows, and the statements and the query of [Index dependency pairs](#index-dependency-pairs), whose output it compares with the one above.
+It also builds the extension with those features, in `target/debug`, and runs on it the example of [Search with dependency pairs](examples/rust/README.md) with IPADIC, whose output it compares with the one that `examples/rust/README.md` shows, and the statements and the query of [Index dependency pairs](#index-dependency-pairs), whose output it compares with the one above. Last, it runs the tests of `eval`, the program of [Measuring the weights](#measuring-the-weights), on that build.
 
 ## Lint
 

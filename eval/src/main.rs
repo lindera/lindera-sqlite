@@ -888,7 +888,8 @@ mod tests {
 
     /// The features of the 20 documents of the example for Q1, which agree with the outputs of
     /// the example and of the section "Index dependency pairs" in `README.md`. It needs the
-    /// extension, built with IPADIC and its model of dependencies, in `LINDERA_SQLITE_LIB_DIR`.
+    /// extension, built with IPADIC and its model of dependencies, in `LINDERA_SQLITE_LIB_DIR`:
+    /// `make test-features` builds it so and runs the tests of `eval` on it.
     #[test]
     fn test_features_agree_with_the_example() {
         let documents = documents();
