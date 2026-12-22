@@ -175,8 +175,11 @@ jobs:
           target: ${{ matrix.platform.target }}
           components: rustfmt, clippy
 
+      # The cdylib alone: with the rlib of Cargo.toml in the same call of rustc, as cargo build has
+      # it, cargo leaves out the LTO of the release profile, without a warning. The job Test of
+      # regression.yml builds and loads the extension in the same way.
       - name: Compile
-        run: cargo build --release --features=${{ matrix.features.value }} --target=${{ matrix.platform.target }} --target-dir=target/${{ matrix.features.value }}
+        run: cargo rustc --release --lib --crate-type cdylib --features=${{ matrix.features.value }} --target=${{ matrix.platform.target }} --target-dir=target/${{ matrix.features.value }}
 
       # The config is renamed to a plain `lindera.yml` inside every archive: which variant it came
       # from is already in the archive's own name, and a fixed filename means the setup instructions

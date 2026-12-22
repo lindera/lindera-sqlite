@@ -74,9 +74,14 @@ no-default-features = true
 [lib]
 name = "lindera_sqlite"
 path = "src/lib.rs"
+# The cdylib is the loadable extension. The rlib is for the applications, the tests and the
+# benchmarks that link the crate.
 crate-type = ["cdylib", "rlib"]
 
 [profile.release]
+# `cargo build` leaves LTO out of the extension, without a warning, as it builds the cdylib and the
+# rlib in one call of rustc. `make release` and the Release workflow build the cdylib alone, with
+# `cargo rustc --release --lib --crate-type cdylib`, which has LTO.
 lto = true
 codegen-units = 1 # Single codegen unit for better optimization
 opt-level = 3     # Maximum optimization level
