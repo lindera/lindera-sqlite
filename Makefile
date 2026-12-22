@@ -1,6 +1,6 @@
-LINDERA_SQLITE_VERSION ?= $(shell cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name=="lindera-sqlite") | .version')
-
-USER_AGENT ?= $(shell curl --version | head -n1 | awk '{print $1"/"$2}')
+# The User-Agent of the request of publish to crates.io. Make expands these only in the recipe of
+# publish, so that no other target runs curl, whoami or hostname.
+USER_AGENT ?= $(shell curl --version | head -n1 | awk '{print $$1"/"$$2}')
 USER ?= $(shell whoami)
 HOSTNAME ?= $(shell hostname)
 
@@ -104,14 +104,25 @@ check-dependency-pair-indexes: ## Run the statements and the query of "Index dep
 bench: ## Run benchmarks
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk
 
-tag: ## Make a new tag for the current version
-	git tag v$(LINDERA_SQLITE_VERSION)
-	git push origin v$(LINDERA_SQLITE_VERSION)
+# tag reads the version once, in the shell, and stops when cargo or jq gives no version, rather
+# than make the tag v.
+tag: ## Make a new tag for the current version, which starts the Release workflow
+	version=$$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name == "lindera-sqlite") | .version') && \
+	if [ -z "$$version" ]; then echo "tag: no version of lindera-sqlite in cargo metadata" >&2; exit 1; fi && \
+	git tag "v$$version" && \
+	git push origin "v$$version"
 
-publish: ## Publish the crate to crates.io
-ifeq ($(shell curl -s -XGET -H "User-Agent: $(USER_AGENT) ($(USER)@$(HOSTNAME))" https://crates.io/api/v1/crates/lindera-sqlite | jq -r '.versions[].num' | grep $(LINDERA_SQLITE_VERSION)),)
-	(cargo package && cargo publish)
-endif
+# publish reads the version and asks crates.io in the shell, when it runs, as PUBLISH_CRATE in the
+# Makefile of lindera does, and publishes unless crates.io has that version exactly. The Release
+# workflow publishes the crate of a release: this target is for publishing by hand.
+publish: ## Publish the crate to crates.io, unless it has the version already
+	version=$$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name == "lindera-sqlite") | .version') && \
+	if [ -z "$$version" ]; then echo "publish: no version of lindera-sqlite in cargo metadata" >&2; exit 1; fi && \
+	if [ -z "$$(curl -s -XGET -H "User-Agent: $(USER_AGENT) ($(USER)@$(HOSTNAME))" https://crates.io/api/v1/crates/lindera-sqlite | jq -r --arg version "$$version" '.versions[].num | select(. == $$version)')" ]; then \
+		cargo package && cargo publish; \
+	else \
+		echo "lindera-sqlite $$version is published already"; \
+	fi
 
 help: ## Show help
 	@echo "Available targets:"
