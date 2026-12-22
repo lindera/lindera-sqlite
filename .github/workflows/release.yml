@@ -31,8 +31,9 @@ jobs:
           target: ${{ matrix.platform.target }}
           components: rustfmt, clippy
 
+      # The root, e2e, examples/rust and eval, which are packages of their own.
       - name: Check format
-        run: cargo fmt --all -- --check
+        run: make check-format
 
   test:
     name: Test

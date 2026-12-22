@@ -25,13 +25,32 @@ DICTIONARY ?= ipadic
 # The directory of the built extension that check-dependency-pairs runs the example with.
 LINDERA_SQLITE_LIB_DIR ?= $(CURDIR)/target/debug
 
+# Every target is phony: make would take a file or a directory of the same name, such as e2e, for
+# an up-to-date target.
+.PHONY: clean format check-format lint lint-features lint-e2e lint-examples lint-in-process \
+	check-docs build test test-features test-examples e2e e2e-in-process dependency-pairs \
+	check-dependency-pairs check-dependency-pair-indexes bench tag publish help
+
+# The root, which is lindera-sqlite, and e2e, examples/rust and eval are packages of their own, each
+# with a target directory of its own, so clean, format and check-format run cargo on each. --all
+# adds no package to the root, which has no dependency by path.
 clean: ## Clean the project
 	cargo clean
+	cargo clean --manifest-path e2e/Cargo.toml
+	cargo clean --manifest-path examples/rust/Cargo.toml
+	cargo clean --manifest-path eval/Cargo.toml
 
 format: ## Format the code
-	cargo fmt
+	cargo fmt --all
 	cargo fmt --manifest-path e2e/Cargo.toml
 	cargo fmt --manifest-path examples/rust/Cargo.toml
+	cargo fmt --manifest-path eval/Cargo.toml
+
+check-format: ## Check the format of the code, as the CI does
+	cargo fmt --all -- --check
+	cargo fmt --manifest-path e2e/Cargo.toml -- --check
+	cargo fmt --manifest-path examples/rust/Cargo.toml -- --check
+	cargo fmt --manifest-path eval/Cargo.toml -- --check
 
 lint: ## Run clippy on all targets, with warnings as errors
 	cargo clippy --all-targets --features=embed-cjk -- -D warnings
@@ -68,8 +87,9 @@ test: ## Run tests
 test-features: ## Run the tests of the IPADIC, UniDic and JUMAN configurations and the dependency filter
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --features=$(TEST_FEATURES)
 
-# Without this, make takes the directory of the same name for an up-to-date target.
-.PHONY: e2e
+test-examples: ## Run the tests of the library of the examples in Rust
+	cargo test --manifest-path examples/rust/Cargo.toml
+
 e2e: ## Load the extension into SQLite and test it
 	cargo build --features=embed-cjk
 	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml
@@ -80,9 +100,6 @@ e2e: ## Load the extension into SQLite and test it
 # one, and check that the variables are not set.
 e2e-in-process: ## Link lindera-sqlite into the process, register the tokenizer on SQLite, and test it
 	env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
-
-test-examples: ## Run the tests of the library of the examples in Rust
-	cargo test --manifest-path examples/rust/Cargo.toml
 
 dependency-pairs: ## Build the extension and run the example of search with dependency pairs (DICTIONARY=ipadic or unidic)
 	cargo build --features=embed-$(DICTIONARY)
@@ -124,6 +141,8 @@ publish: ## Publish the crate to crates.io, unless it has the version already
 		echo "lindera-sqlite $$version is published already"; \
 	fi
 
+# help reads this Makefile only, and takes the width of the column of the names from the longest
+# name.
 help: ## Show help
 	@echo "Available targets:"
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-15s %s\n", $$1, $$2}'
+	@awk 'BEGIN { FS = ":.*## " } /^[a-zA-Z0-9_-]+:.*## / { name[++n] = $$1; desc[n] = $$2; if (length($$1) > w) w = length($$1) } END { for (i = 1; i <= n; i++) printf "  %-" w "s  %s\n", name[i], desc[i] }' $(firstword $(MAKEFILE_LIST))
