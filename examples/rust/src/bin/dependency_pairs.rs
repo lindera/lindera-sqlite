@@ -20,13 +20,19 @@
 //! the root of the repository, run it with IPADIC:
 //!
 //! ```shell
-//! make dependency-pairs
+//! make debug FEATURES=embed-ipadic
+//! LINDERA_SQLITE_LIB_DIR=$PWD/target/debug cargo run \
+//!     --manifest-path examples/rust/Cargo.toml --bin dependency_pairs \
+//!     --features=embed-ipadic,embed-dependency-ipadic
 //! ```
 //!
 //! or with UniDic:
 //!
 //! ```shell
-//! make dependency-pairs DICTIONARY=unidic
+//! make debug FEATURES=embed-unidic
+//! LINDERA_SQLITE_LIB_DIR=$PWD/target/debug cargo run \
+//!     --manifest-path examples/rust/Cargo.toml --bin dependency_pairs \
+//!     --features=embed-unidic,embed-dependency-unidic -- unidic
 //! ```
 
 use std::collections::BTreeMap;

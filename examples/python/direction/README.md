@@ -23,10 +23,10 @@ A search is a query against the two documents of one wording: 300 groups, two qu
 | `ruri-plain` | The same model without a prefix |
 | `reranker` | The score of the cross-encoder [cl-nagoya/ruri-v3-reranker-310m](https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m) |
 
-The scripts do not load the extension: they make the words and the pairs with the Python package of Lindera, and compute BM25 themselves. The two documents of a search have the same words and the same length, so the words give a tie, whatever computes BM25. CI does not run the scripts. With the virtual environment, the dictionary and the model of [Compare with vector search](../README.md), from the root of the repository:
+The scripts do not load the extension: they make the words and the pairs with the Python package of Lindera, and compute BM25 themselves. The two documents of a search have the same words and the same length, so the words give a tie, whatever computes BM25. CI does not run the scripts. With the virtual environment, the dictionary and the model of [Compare with vector search](../README.md), which `make configure` and `make dictionary` make, from the root of the repository:
 
 ```shell
-for method in bm25 pairs-word pairs-particle; do .venv/bin/python examples/python/direction/score.py $method examples/python/direction/groups.jsonl direction-scores lindera-ipadic lindera-dependency-ipadic/dependency.model; done
+for method in bm25 pairs-word pairs-particle; do .venv/bin/python examples/python/direction/score.py $method examples/python/direction/groups.jsonl direction-scores .tmp/dictionaries/7.4.2/lindera-ipadic .tmp/dictionaries/7.4.2/lindera-dependency-ipadic/dependency.model; done
 for method in e5 ruri ruri-plain reranker; do .venv/bin/python examples/python/direction/score.py $method examples/python/direction/groups.jsonl direction-scores; done
 .venv/bin/python examples/python/direction/overall.py direction-scores
 ```
@@ -74,7 +74,7 @@ How to read it:
 [`report.py`](report.py) prints the four rates of SwitchIR for each way, also by relation and by pattern, and `complement.py`, `where_pairs_fail.py` and `pairs_rescue.py` count where the pairs and the other ways fail or help each other. Each takes the directory of the scores, as `overall.py` does. [`build.py`](build.py) makes `groups.jsonl` again from the patterns of `relations.py` and `patterns_more.py`, and checks with the dictionary that each entity is one word, and that the two directions of a sentence have the same words:
 
 ```shell
-.venv/bin/python examples/python/direction/build.py lindera-ipadic lindera-dependency-ipadic/dependency.model groups.jsonl
+.venv/bin/python examples/python/direction/build.py .tmp/dictionaries/7.4.2/lindera-ipadic .tmp/dictionaries/7.4.2/lindera-dependency-ipadic/dependency.model groups.jsonl
 cmp groups.jsonl examples/python/direction/groups.jsonl
 ```
 

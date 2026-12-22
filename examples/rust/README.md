@@ -52,10 +52,11 @@ AND EXISTS (
 
 OR, AND and the phrase take the same statement, ordered by `by_words`.
 
-Run it with IPADIC. The target builds the extension with `embed-ipadic`, and the example with the features `embed-ipadic` and `embed-dependency-ipadic` of its package, `examples/rust`:
+Run it with IPADIC, from the root of the repository: build the extension with `embed-ipadic`, and the example with the features `embed-ipadic` and `embed-dependency-ipadic` of its package, `examples/rust`:
 
 ```sh
-% make dependency-pairs
+% make debug FEATURES=embed-ipadic
+% LINDERA_SQLITE_LIB_DIR=$PWD/target/debug cargo run --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=embed-ipadic,embed-dependency-ipadic
 ```
 
 <!-- the output of dependency_pairs -->
@@ -269,7 +270,8 @@ The extension itself can also index the pairs, without a table that the caller f
 ## With UniDic
 
 ```sh
-% make dependency-pairs DICTIONARY=unidic
+% make debug FEATURES=embed-unidic
+% LINDERA_SQLITE_LIB_DIR=$PWD/target/debug cargo run --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=embed-unidic,embed-dependency-unidic -- unidic
 ```
 
 The configuration for UniDic, [`examples/unidic.yml`](../unidic.yml), also keeps 代名詞, 形状詞 and 接尾辞, which UniDic gives a first level of their own to, and which IPADIC tags under the nouns, the verbs and the adjectives. With these documents, the output differs from the one with IPADIC in the scores alone: the bunsetsu and the pairs are the same, and each way finds the same documents in the same order. The configuration for IPADIC keeps れる, the passive of 噛まれた and 運ばれた in A4, A5 and A6, and the one for UniDic drops it, so the documents have other lengths, and `bm25()` other scores. Q1 with OR + pairs, for example:

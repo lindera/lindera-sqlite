@@ -3,7 +3,7 @@
 //!
 //! The registration reaches every connection of the process, so this test binary has this one
 //! test. It runs without `LINDERA_CONFIG_FILE` and `LINDERA_CONFIG_PATH`
-//! (`make e2e-in-process`).
+//! (`make e2e`).
 
 use lindera_sqlite::{load_tokenizer_from, register_auto_extension};
 use lindera_sqlite_e2e::in_process::{

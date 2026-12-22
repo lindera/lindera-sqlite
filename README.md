@@ -29,6 +29,8 @@ Then skip to [Load extension](#load-extension), using the unpacked library path.
 % make build FEATURES=embed-ipadic
 ```
 
+`make debug` builds it in debug mode, in `target/debug`, with the same `FEATURES`.
+
 Each `embed-*` feature embeds a different set of dictionaries into the built extension:
 
 | Feature | Embedded dictionaries |
@@ -158,10 +160,11 @@ The dependencies that the filter finds can rank the documents of a search: a doc
 | [Compare with vector search](examples/python/README.md) | In Python, the words and the pairs next to vector search with sqlite-vec, reciprocal rank fusion and a reranker |
 | [Check the direction of a relation](examples/python/direction/README.md) | In Python, whether each way tells apart two documents that differ in the direction of a relation alone, on 300 groups of sentences |
 
-Run the first one with IPADIC:
+Run the first one with IPADIC: build the extension with the dictionary, and run the example, whose package, `examples/rust`, has the dictionary and the model of the dependency filter as features of its own:
 
 ```sh
-% make dependency-pairs
+% make debug FEATURES=embed-ipadic
+% LINDERA_SQLITE_LIB_DIR=$PWD/target/debug cargo run --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=embed-ipadic,embed-dependency-ipadic
 ```
 
 The extension itself can also index the pairs, without a table that the caller fills: see [Index dependency pairs](#index-dependency-pairs).
@@ -389,18 +392,20 @@ Both print `日本語の全文検索`, and the binary needs no shared library of
 
 ## Test
 
-Run the unit tests, and load the built extension into SQLite to index and search with it:
+Run the unit tests of the crate and those of the library of the examples in Rust, which reads their documents and queries, and load the built extension into SQLite to index and search with it:
 
 ```sh
 % make test
 % make e2e
 ```
 
-`make e2e` builds the extension in debug mode, in `target/debug`. Run the same tests on the extension built in release mode, in `target/release`, with:
+`make e2e` builds the extension in debug mode, in `target/debug`, with `embed-cjk`, as its tests need IPADIC, and runs `make test_debug` on it. It then links lindera-sqlite into the process of the tests, registers the tokenizer, which they make in code, and indexes and searches with it, without `LINDERA_CONFIG_FILE` ([Link into a Rust application](#link-into-a-rust-application)). Run the tests on the extension built in release mode, in `target/release`, with:
 
 ```sh
 % make e2e-release
 ```
+
+`make test_debug` and `make test_release` run the tests on the extension that the last build left in `target/debug` and in `target/release`, without building it.
 
 The tests of the UniDic and JUMAN configurations and of the dependency filter are behind the features they need. Run them, with the test of the IPADIC configuration, with:
 
@@ -408,42 +413,16 @@ The tests of the UniDic and JUMAN configurations and of the dependency filter ar
 % make test-features
 ```
 
-Link lindera-sqlite into the process of the tests, register the tokenizer, which they make in code, and index and search with it, without `LINDERA_CONFIG_FILE` ([Link into a Rust application](#link-into-a-rust-application)):
-
-```sh
-% make e2e-in-process
-```
-
-Run the tests of the library of the examples in Rust, which reads their documents and queries:
-
-```sh
-% make test-examples
-```
-
-Compare the output of the example of [Search with dependency pairs](examples/rust/README.md), with IPADIC, with the one that `examples/rust/README.md` shows. The extension in `target/debug` has to be built with `embed-ipadic`, as `make dependency-pairs` builds it:
-
-```sh
-% make check-dependency-pairs
-```
-
-Run the statements and the query of [Index dependency pairs](#index-dependency-pairs), and compare the output with the one above. The extension in `target/debug` has to be built with `embed-ipadic` and `embed-dependency-ipadic`:
-
-```sh
-% cargo build --features=embed-ipadic,embed-dependency-ipadic
-% make check-dependency-pair-indexes
-```
+It also builds the extension with those features, in `target/debug`, and runs on it the example of [Search with dependency pairs](examples/rust/README.md) with IPADIC, whose output it compares with the one that `examples/rust/README.md` shows, and the statements and the query of [Index dependency pairs](#index-dependency-pairs), whose output it compares with the one above.
 
 ## Lint
 
-Check the format of the four packages of the repository, the root, `e2e`, `examples/rust` and `eval`, run clippy on all targets, with the features of `make test`, then with those of `make test-features`, and then without the loadable extension, on the package `e2e`, and on the examples in Rust, and check the documentation with rustdoc, with and without the loadable extension, all with warnings as errors, as CI does:
+Check the format of the four packages of the repository, the root, `e2e`, `examples/rust` and `eval`, run clippy on all targets of the root with the features of `make test` and without the loadable extension, and of `e2e`, `examples/rust` and `eval`, then on the root with the features of `make test-features`, and check the documentation with rustdoc, with and without the loadable extension, all with warnings as errors, as CI does:
 
 ```sh
 % make check-format
 % make lint
 % make lint-features
-% make lint-in-process
-% make lint-e2e
-% make lint-examples
 % make check-docs
 ```
 

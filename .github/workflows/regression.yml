@@ -85,7 +85,7 @@ jobs:
       # lindera-sqlite without its loadable extension, linked into the process of the tests with the
       # bundled SQLite of rusqlite, as an application does, which links differently on each
       # platform. The tests check that the variables of the configuration are not set, so `env -u`
-      # removes the one of the job, as `make e2e-in-process` does; bash has `env` on Windows too.
+      # removes the one of the job, as `make e2e` does; bash has `env` on Windows too.
       - name: Register the tokenizer in the process
         if: matrix.platform.skip_test_run != true
         shell: bash
@@ -95,7 +95,8 @@ jobs:
   # behind the features they need, and so is the example of search with dependency pairs in
   # examples/rust, whose output examples/rust/README.md shows. What they check does not depend on the
   # platform, and the job above checks the extension itself on every platform, so one platform is
-  # enough.
+  # enough. make test-features runs them, as it does locally, for the host, which is the target of
+  # the matrix.
   test-features:
     name: Test features
     needs: [format]
@@ -106,8 +107,6 @@ jobs:
             target: x86_64-unknown-linux-gnu
         toolchain: [stable]
     runs-on: ${{ matrix.platform.runner }}
-    env:
-      LINDERA_CONFIG_FILE: "./resources/lindera.yml"
     steps:
       - name: Run checkout
         uses: actions/checkout@v7
@@ -118,28 +117,23 @@ jobs:
           toolchain: ${{ matrix.toolchain }}
           target: ${{ matrix.platform.target }}
 
+      # The tests, the build of the extension with their features, the comparison of the output of
+      # the example of dependency pairs with examples/rust/README.md, and the statements and the
+      # query of the indexes of dependency pairs in README.md, which name the configurations of the
+      # pairs that the extension can load: it embeds IPADIC and the model of the dependency filter
+      # for it.
       - name: Run test
-        run: cargo test --target "${{ matrix.platform.target }}" --features=embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
+        run: make test-features
 
-      - name: Build extension
-        run: cargo build --target "${{ matrix.platform.target }}" --features=embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
-
+      # make test runs them too, after the tests of the crate with embed-cjk, which this job does
+      # not build.
       - name: Run the tests of the library of the examples in Rust
-        run: make test-examples
+        run: cargo test --manifest-path examples/rust/Cargo.toml --locked
 
-      # The example sets LINDERA_CONFIG_FILE itself, to its configuration for IPADIC.
-      - name: Compare the output of the example of dependency pairs with examples/rust/README.md
-        run: make check-dependency-pairs LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
-
-      # The statements name the configurations of the pairs, which the extension built above can
-      # load: it embeds IPADIC and the model of the dependency filter for it.
-      - name: Run the statements and the query of the indexes of dependency pairs in README.md
-        run: make check-dependency-pair-indexes LINDERA_SQLITE_LIB_DIR="${{ github.workspace }}/target/${{ matrix.platform.target }}/debug"
-
-  # clippy on all targets, with the features of each of the two jobs of tests above, without the
-  # loadable extension, on the package e2e, and on the examples in Rust, and rustdoc, all with
-  # warnings as errors. What they check does not depend on the platform, so one platform is enough.
-  # The targets of the Makefile hold the commands, so that they run the same locally.
+  # clippy on all targets, of the root with the features of each of the two jobs of tests above and
+  # without the loadable extension, and of the packages e2e, examples/rust and eval, and rustdoc,
+  # all with warnings as errors. What they check does not depend on the platform, so one platform
+  # is enough. The targets of the Makefile hold the commands, so that they run the same locally.
   lint:
     name: Lint
     needs: [format]
@@ -164,15 +158,6 @@ jobs:
 
       - name: Run clippy with the features of the tests of the configurations
         run: make lint-features
-
-      - name: Run clippy without the loadable extension
-        run: make lint-in-process
-
-      - name: Run clippy on the end-to-end tests
-        run: make lint-e2e
-
-      - name: Run clippy on the examples in Rust
-        run: make lint-examples
 
       - name: Check documentation
         run: make check-docs
