@@ -2,7 +2,7 @@
 //! does, registers the tokenizer on a connection with `register_tokenizer`, and uses it through
 //! FTS5, with no built extension and no configuration file.
 //!
-//! The tests run without `LINDERA_CONFIG_FILE` and `LINDERA_CONFIG_PATH` (`make e2e-in-process`),
+//! The tests run without `LINDERA_CONFIG_FILE` and `LINDERA_CONFIG_PATH` (`make e2e`),
 //! so that the tokenizer of a table comes from the code, or from the argument `config` of
 //! `tokenize`.
 

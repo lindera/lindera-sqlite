@@ -1,48 +1,45 @@
-# The User-Agent of the request of publish to crates.io. Make expands these only in the recipe of
-# publish, so that no other target runs curl, whoami or hostname.
-USER_AGENT ?= $(shell curl --version | head -n1 | awk '{print $$1"/"$$2}')
-USER ?= $(shell whoami)
-HOSTNAME ?= $(shell hostname)
-
 # make with no target lists the targets, as in lindera-duckdb.
 .DEFAULT_GOAL := help
 
 # The features of the tests of the IPADIC, UniDic and JUMAN configurations and of the dependency
-# filter, which test-features runs and lint-features lints.
+# filter, which test-features runs and builds the extension with, and lint-features lints.
 TEST_FEATURES := embed-ipadic,embed-unidic,embed-jumandic,embed-dependency-ipadic
 
 # The features of the package e2e for its test `dependency_pair_indexes` and for its tests of
-# lindera-sqlite in the process, which lint-e2e lints it with.
+# lindera-sqlite in the process, which lint lints it with.
 E2E_FEATURES := dependency-pair-indexes,in-process
 
 # The features of the package of the examples in Rust for the Lindera of its example
-# `dependency_pairs` with IPADIC, which check-dependency-pairs runs it with and lint-examples lints
-# it with.
+# `dependency_pairs` with IPADIC, which test-features runs it with and lint lints it with.
 EXAMPLES_FEATURES := embed-ipadic,embed-dependency-ipadic
 
-# The features that build builds the extension with: embed-cjk, as the archive lindera-sqlite of a
-# release, by default. "Build extension" in README.md lists the dictionaries of the others.
+# The features that debug, release and build build the extension with: embed-cjk, as the archive
+# lindera-sqlite of a release, by default. "Build extension" in README.md lists the dictionaries of
+# the others.
 FEATURES ?= embed-cjk
 
-# The dictionary that dependency-pairs runs the example `dependency_pairs` with: ipadic or unidic.
-DICTIONARY ?= ipadic
-
-# The directory of the built extension that check-dependency-pairs runs the example with.
-LINDERA_SQLITE_LIB_DIR ?= $(CURDIR)/target/debug
+# The Python that configure makes the venv with, and that dictionary unpacks the archives with. The
+# scripts of a venv are in Scripts on Windows, and in bin elsewhere.
+ifeq ($(OS),Windows_NT)
+PYTHON ?= python
+VENV_BIN := .venv/Scripts
+else
+PYTHON ?= python3
+VENV_BIN := .venv/bin
+endif
 
 # Every target is phony: make would take a file or a directory of the same name, such as e2e, for
 # an up-to-date target.
-.PHONY: clean format check-format lint check-docs build test e2e e2e-release tag help \
-	lint-features lint-e2e lint-examples lint-in-process test-features test-examples e2e-in-process \
-	dependency-pairs check-dependency-pairs check-dependency-pair-indexes bench publish
+.PHONY: clean clean-all format check-format lint check-docs configure dictionary build debug release \
+	test test_debug test_release e2e e2e-release tag help lint-features test-features bench
 
 # The root, which is lindera-sqlite, and e2e, examples/rust and eval are packages of their own, each
-# with a Cargo.lock and a target directory of its own. The lint and the test targets of the two
-# packages that use no other package of the repository by path, the root and examples/rust, run
-# cargo with --locked, as lint, check-docs and test of lindera-duckdb do: they build with the
-# versions in Cargo.lock, and stop rather than update it when Cargo.toml needs other versions. e2e
-# and eval use the root or examples/rust by path, and their Cargo.lock goes out of date when the
-# dependencies of those change, so their targets run cargo without --locked.
+# with a Cargo.lock and a target directory of its own. The lint and the test targets run cargo with
+# --locked on the two packages that use no other package of the repository by path, the root and
+# examples/rust, as lint, check-docs and test of lindera-duckdb do: they build with the versions in
+# Cargo.lock, and stop rather than update it when Cargo.toml needs other versions. e2e and eval use
+# the root or examples/rust by path, and their Cargo.lock goes out of date when the dependencies of
+# those change, so the targets run cargo on them without --locked.
 
 # help lists the targets in sections. The text after ## on the line of a target is what help shows
 # for it, under the section that the last line starting with ##@ names.
@@ -64,6 +61,12 @@ clean: ## Remove the outputs of the build
 	cargo clean --manifest-path examples/rust/Cargo.toml
 	cargo clean --manifest-path eval/Cargo.toml
 
+# make configure makes the venv again, make dictionary the files in .tmp, and
+# examples/wikinews/index.py the dump, the dictionary, the model and the database of the example of
+# Wikinews.
+clean-all: clean ## Do what clean does, and remove the venv and the downloaded files
+	rm -rf .venv .tmp examples/wikinews/data
+
 format: ## Format the code
 	cargo fmt --all
 	cargo fmt --manifest-path e2e/Cargo.toml
@@ -76,8 +79,15 @@ check-format: ## Check the format of the code, as the CI does
 	cargo fmt --manifest-path examples/rust/Cargo.toml -- --check
 	cargo fmt --manifest-path eval/Cargo.toml -- --check
 
+# lint runs clippy on the root with the features of test, on the root without the loadable
+# extension (no default features), as an application links it, on the package e2e, on the examples
+# in Rust, and on eval, the measurement of "Measuring the weights" in README.md.
 lint: ## Run clippy on all targets, with warnings as errors
 	cargo clippy --all-targets --locked --features=embed-cjk -- -D warnings
+	cargo clippy --all-targets --locked --no-default-features --features=embed-ipadic -- -D warnings
+	cargo clippy --manifest-path e2e/Cargo.toml --all-targets --features=$(E2E_FEATURES) -- -D warnings
+	cargo clippy --manifest-path examples/rust/Cargo.toml --all-targets --locked --features=$(EXAMPLES_FEATURES) -- -D warnings
+	cargo clippy --manifest-path eval/Cargo.toml --all-targets -- -D warnings
 
 # rustdoc runs in each of the two modes of the crate: without the default features, as docs.rs
 # builds it, with the functions that register the tokenizer in the process, and with the feature
@@ -90,24 +100,98 @@ check-docs: ## Check the documentation with rustdoc, with warnings as errors
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --document-private-items
 
-# build builds the extension in target/release with the features in FEATURES, embed-cjk by
-# default, as the archive lindera-sqlite of a release: make build FEATURES=embed-ipadic builds it
-# with IPADIC alone.
+# configure makes the venv .venv of the examples in Python, examples/python and examples/wikinews,
+# with PyTorch for the CPU, from its own index, and the packages of their requirements.txt. The
+# examples load the extension into the sqlite3 of Python, so configure first checks that the Python
+# can, and stops when it cannot: examples/python/README.md says how to get one that can.
+configure: ## Make the venv of Python that the tests or the examples need
+	$(PYTHON) -c 'import sqlite3; sqlite3.connect(":memory:").enable_load_extension(True)' || { echo "configure: $(PYTHON) does not load extensions into sqlite3; see examples/python/README.md" >&2; exit 1; }
+	$(PYTHON) -m venv .venv
+	$(VENV_BIN)/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+	$(VENV_BIN)/pip install -r examples/python/requirements.txt -r examples/wikinews/requirements.txt
+
+# dictionary downloads a dictionary and the model of the dependency filter for it from the release
+# of Lindera, IPADIC by default, as lindera-duckdb does, for the examples in Python, which name them
+# by their paths. It writes the configuration of resources/lindera-dependency-pairs.yml with the two
+# in place of the embedded ones, for an extension without them inside: make debug
+# FEATURES=dependency builds one. A configuration with the filter does not load into a build
+# without it, such as the one with embed-cjk, so the name of the file says what it makes. The paths
+# are relative to the repository, as in lindera-duckdb, and the extension reads them from the
+# working directory of the process that loads it. The Python unpacks the archives: the Git Bash of
+# Windows has no unzip. A second run downloads nothing.
+LINDERA_VERSION ?= 7.4.2
+LINDERA_DICTIONARY ?= ipadic
+DICTIONARY_ZIP := .tmp/lindera-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).zip
+MODEL_ZIP := .tmp/lindera-dependency-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).zip
+DICTIONARY_DIR := .tmp/dictionaries/$(LINDERA_VERSION)
+DICTIONARY_PATH := $(DICTIONARY_DIR)/lindera-$(LINDERA_DICTIONARY)
+MODEL_PATH := $(DICTIONARY_DIR)/lindera-dependency-$(LINDERA_DICTIONARY)/dependency.model
+CONFIG_FILE := .tmp/lindera-dependency-pairs-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).yml
+
+$(DICTIONARY_ZIP) $(MODEL_ZIP):
+	mkdir -p .tmp
+	curl -fsSL -o $@.part https://github.com/lindera/lindera/releases/download/v$(LINDERA_VERSION)/$(notdir $@)
+	mv $@.part $@
+
+$(DICTIONARY_PATH)/metadata.json: $(DICTIONARY_ZIP)
+	mkdir -p $(DICTIONARY_DIR)
+	$(PYTHON) -m zipfile -e $< $(DICTIONARY_DIR)
+	touch $@
+
+$(MODEL_PATH): $(MODEL_ZIP)
+	mkdir -p $(DICTIONARY_DIR)
+	$(PYTHON) -m zipfile -e $< $(DICTIONARY_DIR)
+	touch $@
+
+$(CONFIG_FILE): $(DICTIONARY_PATH)/metadata.json $(MODEL_PATH)
+	printf 'segmenter:\n  mode: "normal"\n  dictionary: "%s"\n  keep_whitespace: false\n\ntoken_filters:\n  - kind: "japanese_dependency"\n    args:\n      model: "%s"\n  - kind: "japanese_dependency_pair"\n    args:\n      form: "word"\n' "$(DICTIONARY_PATH)" "$(MODEL_PATH)" > $@
+
+dictionary: $(CONFIG_FILE) ## Download the files that the tests or the examples need from the release of Lindera into .tmp, and write a configuration file for them
+
+# build runs release, in a make of its own, as build of lindera-duckdb runs configure and release.
+# make build FEATURES=embed-ipadic builds the extension with IPADIC alone.
 build: ## Build the extension in release mode
+	$(MAKE) release
+
+# debug and release build the extension with the features in FEATURES, in target/debug and in
+# target/release.
+debug: ## Build the extension in debug mode
+	cargo build --features=$(FEATURES)
+
+release: ## Build the extension in release mode, the last step of build
 	cargo build --release --features=$(FEATURES)
 
-test: ## Run the tests of the crate
+# test runs the tests of the crate, and those of the library of the examples in Rust, which reads
+# their documents and queries.
+test: ## Run the tests of the Rust code, other than the end-to-end tests
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --locked --features=embed-cjk
+	cargo test --manifest-path examples/rust/Cargo.toml --locked
 
-# e2e and e2e-release build the extension with embed-cjk, in target/debug and in target/release,
-# and run the tests of the package e2e on it, with the configuration in resources/lindera.yml.
-e2e: ## Build the extension in debug mode, load it into SQLite, and run the end-to-end tests
-	cargo build --features=embed-cjk
+# test_debug and test_release run the tests of the package e2e on the extension that the last
+# build left in target/debug and in target/release, with the configuration in
+# resources/lindera.yml, which needs IPADIC: build it with embed-ipadic or embed-cjk first. The
+# tests run in the directory of their package, so both paths are absolute.
+test_debug: ## Run the end-to-end tests on the extension in debug mode, without building it
 	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml
 
-e2e-release: ## Build the extension in release mode, load it into SQLite, and run the end-to-end tests
-	cargo build --release --features=embed-cjk
+test_release: ## Run the end-to-end tests on the extension in release mode, without building it
 	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/release cargo test --manifest-path e2e/Cargo.toml
+
+# e2e and e2e-release build the extension with embed-cjk, whatever FEATURES says, as their tests
+# need IPADIC, and run test_debug and test_release, each in a make of its own, one after the other,
+# as e2e of lindera-duckdb does. e2e then links lindera-sqlite without its loadable extension into
+# the process of the tests, with the bundled SQLite of rusqlite, and registers the tokenizer, which
+# they make in code. Those tests run without the variables of the configuration, so that the
+# tokenizer of a table can only be the registered one, and check that the variables are not set.
+# They do not depend on the build of the extension, so e2e-release does not run them again.
+e2e: ## Build the extension in debug mode, and run the end-to-end tests
+	$(MAKE) debug FEATURES=embed-cjk
+	$(MAKE) test_debug
+	env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
+
+e2e-release: ## Build the extension in release mode, and run the end-to-end tests on it
+	$(MAKE) release FEATURES=embed-cjk
+	$(MAKE) test_release
 
 # tag reads the version once, in the shell, and stops when cargo or jq gives no version, rather
 # than make the tag v.
@@ -128,64 +212,27 @@ help: ## Show help
 ### Targets of lindera-sqlite only
 #############################################
 
-# lindera-duckdb has nothing for these targets to work on: features, examples, a build that links
-# into an application, benchmarks, or a crate to publish.
+# lindera-duckdb has no features for lint-features and test-features to work on, and no benchmarks
+# for bench, until lindera/lindera-duckdb#8 and lindera/lindera-duckdb#9 give it the same targets.
 
 ##@ Targets of lindera-sqlite only
 
 lint-features: ## Run clippy on all targets with the features of test-features, with warnings as errors
 	cargo clippy --all-targets --locked --features=$(TEST_FEATURES) -- -D warnings
 
-lint-e2e: ## Run clippy on all targets of the package e2e, with warnings as errors
-	cargo clippy --manifest-path e2e/Cargo.toml --all-targets --features=$(E2E_FEATURES) -- -D warnings
-
-lint-examples: ## Run clippy on all targets of the examples in Rust, with warnings as errors
-	cargo clippy --manifest-path examples/rust/Cargo.toml --all-targets --locked --features=$(EXAMPLES_FEATURES) -- -D warnings
-
-lint-in-process: ## Run clippy on all targets without the loadable extension (no default features), with warnings as errors
-	cargo clippy --all-targets --locked --no-default-features --features=embed-ipadic -- -D warnings
-
-test-features: ## Run the tests of the IPADIC, UniDic and JUMAN configurations and the dependency filter
+# test-features runs the tests of the crate that need the features in TEST_FEATURES, and builds the
+# extension with them, in debug mode. On that build, it runs the example of dependency pairs with
+# IPADIC, and compares its output with the one in the code block between two markers of
+# examples/rust/README.md, which awk prints; the example sets LINDERA_CONFIG_FILE itself, to its
+# configuration for IPADIC. It then runs the test `dependency_pair_indexes` of e2e, which runs the
+# statements and the query of the section "Index dependency pairs" of README.md, and compares the
+# output with the one there.
+test-features: ## Run the tests and the checks that need the features of the dictionaries and the dependency filter
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --locked --features=$(TEST_FEATURES)
-
-test-examples: ## Run the tests of the library of the examples in Rust
-	cargo test --manifest-path examples/rust/Cargo.toml --locked
-
-# The tests link lindera-sqlite without its loadable extension into their process, with the
-# bundled SQLite of rusqlite, and register the tokenizer, which they make in code. They run without
-# the variables of the configuration, so that the tokenizer of a table can only be the registered
-# one, and check that the variables are not set.
-e2e-in-process: ## Link lindera-sqlite into the process, register the tokenizer on SQLite, and test it
-	env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
-
-dependency-pairs: ## Build the extension and run the example of search with dependency pairs (DICTIONARY=ipadic or unidic)
-	cargo build --features=embed-$(DICTIONARY)
-	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=embed-$(DICTIONARY),embed-dependency-$(DICTIONARY) -- $(DICTIONARY)
-
-# examples/rust/README.md shows the output of the example with IPADIC in the code block between two
-# markers, which awk prints. The extension has to be built with IPADIC already, in
-# LINDERA_SQLITE_LIB_DIR.
-check-dependency-pairs: ## Compare the output of the example of dependency pairs, with IPADIC, with examples/rust/README.md
-	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo run --quiet --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=$(EXAMPLES_FEATURES) > target/dependency_pairs.txt
+	$(MAKE) debug FEATURES=$(TEST_FEATURES)
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --quiet --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=$(EXAMPLES_FEATURES) > target/dependency_pairs.txt
 	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' examples/rust/README.md | diff -u - target/dependency_pairs.txt
-
-# The test runs the statements and the query of the section "Index dependency pairs" of README.md,
-# and compares the output with the one the section shows. The extension has to be built with
-# IPADIC and the dependency filter already, in LINDERA_SQLITE_LIB_DIR.
-check-dependency-pair-indexes: ## Run the statements and the query of "Index dependency pairs" in README.md, and compare the output
-	LINDERA_SQLITE_LIB_DIR=$(LINDERA_SQLITE_LIB_DIR) cargo test --manifest-path e2e/Cargo.toml --features=dependency-pair-indexes --test dependency_pair_indexes
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml --features=dependency-pair-indexes --test dependency_pair_indexes
 
 bench: ## Run benchmarks
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk
-
-# publish reads the version and asks crates.io in the shell, when it runs, as PUBLISH_CRATE in the
-# Makefile of lindera does, and publishes unless crates.io has that version exactly. The Release
-# workflow publishes the crate of a release: this target is for publishing by hand.
-publish: ## Publish the crate to crates.io, unless it has the version already
-	version=$$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name == "lindera-sqlite") | .version') && \
-	if [ -z "$$version" ]; then echo "publish: no version of lindera-sqlite in cargo metadata" >&2; exit 1; fi && \
-	if [ -z "$$(curl -s -XGET -H "User-Agent: $(USER_AGENT) ($(USER)@$(HOSTNAME))" https://crates.io/api/v1/crates/lindera-sqlite | jq -r --arg version "$$version" '.versions[].num | select(. == $$version)')" ]; then \
-		cargo package && cargo publish; \
-	else \
-		echo "lindera-sqlite $$version is published already"; \
-	fi

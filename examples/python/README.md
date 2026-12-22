@@ -13,18 +13,15 @@ For each query, and for each of the embedding models [intfloat/multilingual-e5-b
 | Top 10 by pairs | The 10 nearest documents, by the number of pairs of the query that they have, the nearest first among equals. `-` for the others |
 | Top 10, reranker | The same 10, by the score of the cross-encoder [cl-nagoya/ruri-v3-reranker-310m](https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m) for the query and the document |
 
-The script makes the bunsetsu and the pairs with the Python package of Lindera, as the example does, from the IPADIC dictionary and the model of the dependency filter of the release v7.4.2 of Lindera, and loads the extension and sqlite-vec into the `sqlite3` of Python. That Python has to load extensions, which `sqlite3.connect(":memory:").enable_load_extension` tells: the system Python of Ubuntu does, with the package of `venv` for it, and pyenv builds one that does with `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions"`. The file `.python-version` of the repository names Python 3.14.8 to pyenv, which the steps below were checked with: build it with that option, `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions" pyenv install 3.14.8`. On Linux, from the root of the repository:
+The script makes the bunsetsu and the pairs with the Python package of Lindera, as the example does, from the IPADIC dictionary and the model of the dependency filter of the release v7.4.2 of Lindera, and loads the extension and sqlite-vec into the `sqlite3` of Python. That Python has to load extensions, which `sqlite3.connect(":memory:").enable_load_extension` tells: the system Python of Ubuntu does, with the package of `venv` for it, and pyenv builds one that does with `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions"`. The file `.python-version` of the repository names Python 3.14.8 to pyenv, which the steps below were checked with: build it with that option, `PYTHON_CONFIGURE_OPTS="--enable-loadable-sqlite-extensions" pyenv install 3.14.8`.
+
+`make configure` makes the virtual environment `.venv` with the Python `python3`, or the one that `PYTHON` names, and stops when that Python does not load extensions. It installs PyTorch for the CPU, from its own index, which on Linux is far smaller than the build that PyPI gives, and the packages of [`requirements.txt`](requirements.txt) and of [the example of Wikinews](../wikinews/requirements.txt). `make dictionary` downloads the dictionary and the model into `.tmp/dictionaries/7.4.2/`, and downloads nothing when they are there. On Linux, from the root of the repository:
 
 ```shell
-python3 -m venv .venv
-.venv/bin/pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-.venv/bin/pip install -r examples/python/requirements.txt
-curl -LO https://github.com/lindera/lindera/releases/download/v7.4.2/lindera-ipadic-7.4.2.zip
-curl -LO https://github.com/lindera/lindera/releases/download/v7.4.2/lindera-dependency-ipadic-7.4.2.zip
-unzip lindera-ipadic-7.4.2.zip
-unzip lindera-dependency-ipadic-7.4.2.zip
+make configure
+make dictionary
 make build FEATURES=embed-ipadic
-.venv/bin/python examples/python/compare.py --extension target/release/liblindera_sqlite.so --dictionary lindera-ipadic --model lindera-dependency-ipadic/dependency.model
+.venv/bin/python examples/python/compare.py --extension target/release/liblindera_sqlite.so --dictionary .tmp/dictionaries/7.4.2/lindera-ipadic --model .tmp/dictionaries/7.4.2/lindera-dependency-ipadic/dependency.model
 ```
 
 The first run downloads the three models, about 3.5 GB, at the revisions that the script names. It prints:

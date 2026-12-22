@@ -23,10 +23,11 @@ examples/queries.tsv, which the Rust example reads too. The 20 documents of a ha
 how the ways work, not how well.
 
 Run it from the root of the repository, with the extension built with IPADIC, and the dictionary
-and the model of Lindera:
+and the model of Lindera, which `make dictionary` downloads:
 
     python examples/python/compare.py --extension target/release/liblindera_sqlite.so \
-        --dictionary lindera-ipadic --model lindera-dependency-ipadic/dependency.model
+        --dictionary .tmp/dictionaries/7.4.2/lindera-ipadic \
+        --model .tmp/dictionaries/7.4.2/lindera-dependency-ipadic/dependency.model
 """
 
 import argparse

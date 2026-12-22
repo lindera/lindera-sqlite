@@ -1,6 +1,7 @@
 # The packages of compare.py and of the scripts of direction/, at the versions they were run with.
-# Install PyTorch first: on Linux, its build for the CPU, from its own index, is far smaller than
-# the one that PyPI gives:
+# `make configure` installs them into the venv .venv, with those of examples/wikinews, so the two
+# files name the same versions of the packages that both have. Install PyTorch first: on Linux,
+# its build for the CPU, from its own index, is far smaller than the one that PyPI gives:
 #
 #     pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 lindera==7.4.2

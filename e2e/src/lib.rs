@@ -74,7 +74,7 @@ pub mod in_process {
         for name in ["LINDERA_CONFIG_FILE", "LINDERA_CONFIG_PATH"] {
             assert!(
                 var_os(name).is_none(),
-                "run the test without {name}, as `make e2e-in-process` does"
+                "run the test without {name}, as `make e2e` does"
             );
         }
     }

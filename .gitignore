@@ -11,6 +11,10 @@ target
 # The dump and the database of the example of Wikinews.
 examples/wikinews/data/
 
+# The venv that `make configure` makes, and the files that `make dictionary` downloads.
+.venv/
+.tmp/
+
 __pycache__/
 
 .serena/
