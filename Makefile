@@ -118,10 +118,11 @@ tag: ## Make a new tag for the current version, which starts the Release workflo
 	git push origin "v$$version"
 
 # help reads this Makefile only, and takes the width of the column of the names from the longest
-# name.
+# name in each section, so that the section of the targets of both repositories looks the same in
+# both.
 help: ## Show help
 	@echo "Available targets:"
-	@awk 'BEGIN { FS = ":.*## " } /^##@ / { head[++n] = substr($$0, 5); next } /^[a-zA-Z0-9_-]+:.*## / { name[++n] = $$1; desc[n] = $$2; if (length($$1) > w) w = length($$1) } END { for (i = 1; i <= n; i++) if (i in head) printf "\n%s:\n", head[i]; else printf "  %-" w "s  %s\n", name[i], desc[i] }' $(firstword $(MAKEFILE_LIST))
+	@awk 'BEGIN { FS = ":.*## " } /^##@ / { head[++n] = substr($$0, 5); s = n; next } /^[a-zA-Z0-9_-]+:.*## / { name[++n] = $$1; desc[n] = $$2; sec[n] = s; if (length($$1) > w[s]) w[s] = length($$1) } END { for (i = 1; i <= n; i++) if (i in head) printf "\n%s:\n", head[i]; else printf "  %-" w[sec[i]] "s  %s\n", name[i], desc[i] }' $(firstword $(MAKEFILE_LIST))
 
 #############################################
 ### Targets of lindera-sqlite only
