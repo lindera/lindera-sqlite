@@ -8,7 +8,7 @@ It is a loadable extension of SQLite, and a crate that an application in Rust li
 
 ## Use a prebuilt extension
 
-Every [release](https://github.com/lindera/lindera-sqlite/releases) after 7.4.2 has one archive for each platform, `lindera-sqlite-<target>-<tag>.zip`, which holds the shared library alone. The extension embeds no dictionary: [get a dictionary](#get-a-dictionary), and name it in a [configuration](#set-environment-variable-for-lindera-configuration). Then skip to [Load extension](#load-extension), using the path of the unpacked library.
+Every [release](https://github.com/lindera/lindera-sqlite/releases) after 7.4.2 has one archive for each platform, `lindera-sqlite-<target>-<tag>.zip`, which holds the shared library alone. The extension embeds no dictionary: [get a dictionary](#get-a-dictionary), and name it in a [configuration](#set-environment-variable-for-lindera-configuration). Then skip to [Load extension](#load-extension), using the path of the unpacked library. The archive for `wasm32-unknown-emscripten`, from 7.4.3 on, is the one for the browser: see [SQLite WASM](#sqlite-wasm).
 
 The archives of the releases up to 7.4.2 have a dictionary inside the extension, and a `lindera.yml` that names it. To go from one of them to a later release, see [Move from an archive with a dictionary](#move-from-an-archive-with-a-dictionary).
 
@@ -447,6 +447,8 @@ const files = await loadLindera(sqlite3);
 ```
 
 Vite and webpack put `lindera_sqlite.wasm` in their output by themselves. With another bundler, such as esbuild, serve the file next to the script that it makes, or give its URL, as in `loadLindera(sqlite3, { module: '/lindera_sqlite.wasm' })`.
+
+Without npm, the archive `lindera-sqlite-wasm32-unknown-emscripten-<tag>.zip` of a [release](https://github.com/lindera/lindera-sqlite/releases) has the same two files, `lindera_sqlite.wasm` and `lindera_sqlite.js`. Serve them from the same directory of your site, and import `loadLindera` from `./lindera_sqlite.js`.
 
 A page has no directories of the computer, so the extension reads the files that the page gives it with `files.write(path, content)`, whose content is a string, an `ArrayBuffer` or a `Uint8Array`. Give it each file of the unpacked dictionary, and a configuration file that names their directory:
 
