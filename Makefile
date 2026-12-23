@@ -30,8 +30,8 @@ endif
 
 # Every target is phony: make would take a file or a directory of the same name, such as e2e, for
 # an up-to-date target.
-.PHONY: clean clean-all format check-format lint check-docs configure dictionary build debug release \
-	test test_debug test_release e2e e2e-release tag help lint-features test-features bench
+.PHONY: clean clean-all format check-format lint lint-features check-docs configure dictionary build \
+	debug release test test-features test_debug test_release e2e e2e-release bench tag help
 
 # The root, which is lindera-sqlite, and e2e, examples/rust and eval are packages of their own, each
 # with a Cargo.lock and a target directory of its own. The lint and the test targets run cargo with
@@ -88,6 +88,9 @@ lint: ## Run clippy on all targets, with warnings as errors
 	cargo clippy --manifest-path e2e/Cargo.toml --all-targets --features=$(E2E_FEATURES) -- -D warnings
 	cargo clippy --manifest-path examples/rust/Cargo.toml --all-targets --locked --features=$(EXAMPLES_FEATURES) -- -D warnings
 	cargo clippy --manifest-path eval/Cargo.toml --all-targets -- -D warnings
+
+lint-features: ## Run clippy on all targets with the features of test-features, with warnings as errors
+	cargo clippy --all-targets --locked --features=$(TEST_FEATURES) -- -D warnings
 
 # rustdoc runs in each of the two modes of the crate: without the default features, as docs.rs
 # builds it, with the functions that register the tokenizer in the process, and with the feature
@@ -178,6 +181,25 @@ test: ## Run the tests of the Rust code, other than the end-to-end tests
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --locked --features=embed-cjk
 	cargo test --manifest-path examples/rust/Cargo.toml --locked
 
+# test-features runs the tests of the crate that need the features in TEST_FEATURES, and builds the
+# extension with them, in debug mode. On that build, it runs the example of dependency pairs with
+# IPADIC, and compares its output with the one in the code block between two markers of
+# examples/rust/README.md, which awk prints; the example sets LINDERA_CONFIG_FILE itself, to its
+# configuration for IPADIC. It then runs the test `dependency_pair_indexes` of e2e, which runs the
+# statements and the query of the section "Index dependency pairs" of README.md, and compares the
+# output with the one there. Last, it runs the tests of eval, the program of "Measuring the weights"
+# in README.md, which builds only with IPADIC and the model of its dependency filter: one of them
+# computes, on that build, the features of the documents of the example, and checks them against
+# the outputs of the example and of the section. They run last, so that a change of the example or
+# of the section fails first the checks above, whose diff shows it.
+test-features: ## Run the tests and the checks that need the features of the dictionaries and the dependency filter
+	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --locked --features=$(TEST_FEATURES)
+	$(MAKE) debug FEATURES=$(TEST_FEATURES)
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --quiet --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=$(EXAMPLES_FEATURES) > target/dependency_pairs.txt
+	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' examples/rust/README.md | diff -u - target/dependency_pairs.txt
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml --features=dependency-pair-indexes --test dependency_pair_indexes
+	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path eval/Cargo.toml
+
 # test_debug and test_release run the tests of the package e2e on the extension that the last
 # build left in target/debug and in target/release, with IPADIC and the model of the dependency
 # filter from the files of dictionary, which they make when they are not there. An extension reads
@@ -224,34 +246,3 @@ tag: ## Make a new tag for the current version, which starts the Release workflo
 help: ## Show help
 	@echo "Available targets:"
 	@awk 'BEGIN { FS = ":.*## " } /^##@ / { head[++n] = substr($$0, 5); s = n; next } /^[a-zA-Z0-9_-]+:.*## / { name[++n] = $$1; desc[n] = $$2; sec[n] = s; if (length($$1) > w[s]) w[s] = length($$1) } END { for (i = 1; i <= n; i++) if (i in head) printf "\n%s:\n", head[i]; else printf "  %-" w[sec[i]] "s  %s\n", name[i], desc[i] }' $(firstword $(MAKEFILE_LIST))
-
-#############################################
-### Targets of lindera-sqlite only
-#############################################
-
-# lindera-duckdb has no features for lint-features and test-features to work on, until
-# lindera/lindera-duckdb#8 gives it the same targets.
-
-##@ Targets of lindera-sqlite only
-
-lint-features: ## Run clippy on all targets with the features of test-features, with warnings as errors
-	cargo clippy --all-targets --locked --features=$(TEST_FEATURES) -- -D warnings
-
-# test-features runs the tests of the crate that need the features in TEST_FEATURES, and builds the
-# extension with them, in debug mode. On that build, it runs the example of dependency pairs with
-# IPADIC, and compares its output with the one in the code block between two markers of
-# examples/rust/README.md, which awk prints; the example sets LINDERA_CONFIG_FILE itself, to its
-# configuration for IPADIC. It then runs the test `dependency_pair_indexes` of e2e, which runs the
-# statements and the query of the section "Index dependency pairs" of README.md, and compares the
-# output with the one there. Last, it runs the tests of eval, the program of "Measuring the weights"
-# in README.md, which builds only with IPADIC and the model of its dependency filter: one of them
-# computes, on that build, the features of the documents of the example, and checks them against
-# the outputs of the example and of the section. They run last, so that a change of the example or
-# of the section fails first the checks above, whose diff shows it.
-test-features: ## Run the tests and the checks that need the features of the dictionaries and the dependency filter
-	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --locked --features=$(TEST_FEATURES)
-	$(MAKE) debug FEATURES=$(TEST_FEATURES)
-	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo run --quiet --manifest-path examples/rust/Cargo.toml --bin dependency_pairs --features=$(EXAMPLES_FEATURES) > target/dependency_pairs.txt
-	awk '/^<!-- the output of dependency_pairs -->$$/ { m = 1 } /^<!-- end of the output of dependency_pairs -->$$/ { m = 0 } m && /^```/ { f = !f; next } m && f' examples/rust/README.md | diff -u - target/dependency_pairs.txt
-	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml --features=dependency-pair-indexes --test dependency_pair_indexes
-	LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path eval/Cargo.toml
