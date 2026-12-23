@@ -11,8 +11,7 @@ The server is the HTTP server of the standard library of Python, for a demonstra
 machine: it listens on the loopback address unless --host says otherwise, and answers one search
 at a time.
 
-Run it from the root of the repository, with the extension built with the dependency
-filter (make build FEATURES=dependency):
+Run it from the root of the repository, with the extension in target/release (make build):
 
     python examples/wikinews/server.py --extension target/release/liblindera_sqlite.so
 
