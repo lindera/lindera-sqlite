@@ -70,18 +70,30 @@ jobs:
       - name: Run test
         run: cargo test --target "${{ matrix.platform.target }}" --features=embed-cjk ${{ matrix.platform.skip_test_run == true && '--no-run' || '' }}
 
-      # The extension as release.yml builds it, on each of its platforms, so that the next step
-      # loads what a release ships. -v shows in the log that rustc gets -C lto.
+      # The extension as release.yml builds it, without a dictionary inside, on each of its
+      # platforms, so that the test below loads what a release ships. -v shows in the log that rustc
+      # gets -C lto.
       - name: Build extension
-        run: cargo rustc -v --release --lib --crate-type cdylib --target "${{ matrix.platform.target }}" --features=embed-cjk
+        run: cargo rustc -v --release --lib --crate-type cdylib --target "${{ matrix.platform.target }}"
 
-      # The test runs in the directory of its package, so both paths are absolute.
+      # IPADIC and the model of the dependency filter, from the release of Lindera, and the two
+      # configurations that name them, which the next step reads.
+      - name: Download the dictionary
+        if: matrix.platform.skip_test_run != true
+        shell: bash
+        run: make dictionary
+
+      # The names of the configurations end with the version of Lindera in the Makefile. The tests
+      # read their paths from the root of the repository.
       - name: Load extension into SQLite
         if: matrix.platform.skip_test_run != true
+        shell: bash
         env:
-          LINDERA_CONFIG_FILE: "${{ github.workspace }}/resources/lindera.yml"
           LINDERA_SQLITE_LIB_DIR: "${{ github.workspace }}/target/${{ matrix.platform.target }}/release"
-        run: cargo test --manifest-path e2e/Cargo.toml
+        run: |
+          LINDERA_CONFIG_FILE=$(echo .tmp/lindera-ipadic-*.yml) \
+          LINDERA_DEPENDENCY_PAIRS_CONFIG_FILE=$(echo .tmp/lindera-dependency-pairs-ipadic-*.yml) \
+          cargo test --manifest-path e2e/Cargo.toml
 
       # lindera-sqlite without its loadable extension, linked into the process of the tests with the
       # bundled SQLite of rusqlite, as an application does, which links differently on each

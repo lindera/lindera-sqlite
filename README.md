@@ -8,14 +8,9 @@ It is a loadable extension of SQLite, and a crate that an application in Rust li
 
 ## Use a prebuilt extension
 
-Every [release](https://github.com/lindera/lindera-sqlite/releases) publishes a per-platform, per-dictionary archive containing the shared library and a `lindera.yml` matching the dictionary that archive embedded. Unpack it and point `LINDERA_CONFIG_FILE` at that file:
+Every [release](https://github.com/lindera/lindera-sqlite/releases) after 7.4.2 has one archive for each platform, `lindera-sqlite-<target>-<tag>.zip`, which holds the shared library alone. The extension embeds no dictionary: [get a dictionary](#get-a-dictionary), and name it in a [configuration](#set-environment-variable-for-lindera-configuration). Then skip to [Load extension](#load-extension), using the path of the unpacked library.
 
-```sh
-% unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.2.zip
-% export LINDERA_CONFIG_FILE=./lindera.yml
-```
-
-Then skip to [Load extension](#load-extension), using the unpacked library path.
+The archives of the releases up to 7.4.2 have a dictionary inside the extension, and a `lindera.yml` that names it. To go from one of them to a later release, see [Move from an archive with a dictionary](#move-from-an-archive-with-a-dictionary).
 
 ## Build extension
 
@@ -23,45 +18,55 @@ Then skip to [Load extension](#load-extension), using the unpacked library path.
 % make build
 ```
 
-`make build` builds the extension in `target/release`, with the feature `embed-cjk`, as the archive `lindera-sqlite` of a release. `FEATURES` gives it other features:
+`make build` builds the extension in `target/release`, as a release does, and `make debug` builds it in debug mode, in `target/debug`.
+
+### Embed a dictionary
+
+`FEATURES` builds the extension with dictionaries inside, which need no download:
 
 ```sh
 % make build FEATURES=embed-ipadic
 ```
 
-`make debug` builds it in debug mode, in `target/debug`, with the same `FEATURES`.
+| Feature | Embedded dictionaries | Configuration |
+| --- | --- | --- |
+| `embed-ipadic` | Japanese (IPADIC) | `resources/lindera.yml` |
+| `embed-ipadic-neologd` | Japanese (IPADIC NEologd) | None in `resources/` |
+| `embed-unidic` | Japanese (UniDic) | `resources/lindera-unidic.yml` |
+| `embed-jumandic` | Japanese (JUMAN) | `resources/lindera-jumandic.yml` |
+| `embed-ko-dic` | Korean (ko-dic) | `resources/lindera-ko-dic.yml` |
+| `embed-cc-cedict` | Chinese (CC-CEDICT) | `resources/lindera-cc-cedict.yml` |
+| `embed-jieba` | Chinese (Jieba) | `resources/lindera-jieba.yml` |
+| `embed-cjk` | Japanese (IPADIC) + Korean (ko-dic) + Chinese (Jieba) | One of the three, as a configuration selects one dictionary |
 
-Each `embed-*` feature embeds a different set of dictionaries into the built extension:
+A configuration names an embedded dictionary with `embedded://`, such as `dictionary: "embedded://ipadic"`, in place of its directory. An extension without the feature fails to load such a file. `make debug` takes `FEATURES` too, and commas separate several features.
 
-| Feature | Embedded dictionaries |
-| --- | --- |
-| `embed-ipadic` | Japanese (IPADIC) |
-| `embed-ipadic-neologd` | Japanese (IPADIC NEologd) |
-| `embed-unidic` | Japanese (UniDic) |
-| `embed-jumandic` | Japanese (JUMAN) |
-| `embed-ko-dic` | Korean (ko-dic) |
-| `embed-cc-cedict` | Chinese (CC-CEDICT) |
-| `embed-jieba` | Chinese (Jieba) |
-| `embed-cjk` | Japanese (IPADIC) + Korean (ko-dic) + Chinese (Jieba) |
+## Get a dictionary
+
+Download a dictionary from the [release of Lindera](https://github.com/lindera/lindera/releases) of the same version as the extension, and unpack it. For IPADIC:
+
+```sh
+% curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.2/lindera-ipadic-7.4.2.zip
+% unzip lindera-ipadic-7.4.2.zip
+```
+
+The archive unpacks into the directory `lindera-ipadic`. The release also has `lindera-unidic`, `lindera-jumandic` and `lindera-ipadic-neologd` for Japanese, `lindera-ko-dic` for Korean, and `lindera-cc-cedict` and `lindera-jieba` for Chinese.
 
 ## Set environment variable for Lindera configuration
 
-When building from source, use the config in `resources/` matching the feature you built. `resources/lindera.yml` is the IPADIC one, used by `embed-ipadic` and `embed-cjk`:
+[`resources/`](resources) has a configuration for each dictionary, with token filters made for its parts of speech, in the table [above](#embed-a-dictionary). They name the embedded dictionaries: with a downloaded one, copy the file, and change its line `dictionary:` to the directory:
 
-```sh
-% export LINDERA_CONFIG_FILE=./resources/lindera.yml
+```yaml
+segmenter:
+  mode: "normal"
+  dictionary: "/path/to/lindera-ipadic"
 ```
 
-| Feature | Configuration |
-| --- | --- |
-| `embed-ipadic`, `embed-cjk` | `resources/lindera.yml` |
-| `embed-unidic` | `resources/lindera-unidic.yml` |
-| `embed-jumandic` | `resources/lindera-jumandic.yml` |
-| `embed-ko-dic` | `resources/lindera-ko-dic.yml` |
-| `embed-cc-cedict` | `resources/lindera-cc-cedict.yml` |
-| `embed-jieba` | `resources/lindera-jieba.yml` |
+A path that is not absolute is read from the working directory of the process that loads the extension. Name the file in `LINDERA_CONFIG_FILE`:
 
-`embed-cjk` embeds three dictionaries, but a configuration selects one; edit the `dictionary:` line to use ko-dic or Jieba instead.
+```sh
+% export LINDERA_CONFIG_FILE=./lindera.yml
+```
 
 The former name of the variable, `LINDERA_CONFIG_PATH`, still works with Lindera 7, which prints a deprecation warning on standard error; Lindera 8 removes it.
 
@@ -92,7 +97,7 @@ sqlite> CREATE VIRTUAL TABLE example USING fts5(content, tokenize='lindera_token
 Or with a configuration file of the table's own, which needs no variable:
 
 ```sql
-sqlite> CREATE VIRTUAL TABLE example USING fts5(content, tokenize = "lindera_tokenizer config 'resources/lindera.yml'");
+sqlite> CREATE VIRTUAL TABLE example USING fts5(content, tokenize = "lindera_tokenizer config 'lindera.yml'");
 ```
 
 The value of `tokenize` is the name of the tokenizer, followed by its arguments:
@@ -107,18 +112,30 @@ The value of `tokenize` is kept in the schema of the database, so a table is ana
 ## Insert data
 
 ```sql
-sqlite> INSERT INTO example(content) VALUES ("Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。");
+sqlite> INSERT INTO example(content) VALUES ('Ｌｉｎｄｅｒａは形態素解析ｴﾝｼﾞﾝです。ユーザー辞書も利用可能です。');
 ```
 
 ## Search data
 
 ```sql
-sqlite> SELECT * FROM example WHERE content MATCH "Lindera" ORDER BY bm25(example) LIMIT 10;
+sqlite> SELECT * FROM example WHERE content MATCH 'Lindera' ORDER BY bm25(example) LIMIT 10;
 ```
+
+## Move from an archive with a dictionary
+
+The archives of the releases up to 7.4.2 have the dictionary inside the extension. To move from one of them to a later release:
+
+1. Download the dictionary that the archive had, of the version of the new release ([Get a dictionary](#get-a-dictionary)). `lindera-sqlite-ipadic` had IPADIC, and the others the dictionary of their name; `lindera-sqlite`, with no dictionary in its name, had IPADIC, ko-dic and Jieba, and its `lindera.yml` names IPADIC.
+2. Change the line `dictionary:` of the `lindera.yml` of the archive from `embedded://ipadic`, or that of its dictionary, to the directory of the downloaded one. Keep its filters.
+3. Replace the shared library.
+
+An index stays valid when the version of the dictionary and the filters are the same as those it was made with. When the new release is of another version of Lindera, the tokens can differ: rebuild the index, as below.
+
+Or build the extension with the dictionary inside ([Embed a dictionary](#embed-a-dictionary)), and keep the `lindera.yml` as it is.
 
 ## Rebuild an index made with an earlier release
 
-Release 7.2.0 changes which tokens two configurations remove: `resources/lindera.yml` (IPADIC, also in the CJK archives) removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A query is tokenized with the new configuration, so a phrase query no longer matches text indexed with the earlier one. Rebuild such a table once, with the `rebuild` command of FTS5:
+Release 7.2.0 changes which tokens two configurations remove: `resources/lindera.yml` (IPADIC, also in the archives with CJK dictionaries) removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A query is tokenized with the new configuration, so a phrase query no longer matches text indexed with the earlier one. Rebuild such a table once, with the `rebuild` command of FTS5:
 
 ```sql
 sqlite> INSERT INTO example(example) VALUES('rebuild');
@@ -126,27 +143,29 @@ sqlite> INSERT INTO example(example) VALUES('rebuild');
 
 ## Use the dependency filter
 
-Lindera has a token filter, `japanese_dependency`, that groups the tokens of a sentence into bunsetsu and writes on each token the bunsetsu it depends on. A build has it with one of these features:
+Lindera has a token filter, `japanese_dependency`, that groups the tokens of a sentence into bunsetsu and writes on each token the bunsetsu it depends on. The extension has it by default, with the feature `dependency`, and reads its model from a file. The other features embed a model:
 
 | Feature | Model |
 | --- | --- |
-| `dependency` | A model file, named by its path |
+| `dependency`, on by default | A model file, named by its path |
 | `embed-dependency-ipadic` | Embedded, for IPADIC: `embedded://ipadic` |
 | `embed-dependency-unidic` | Embedded, for UniDic: `embedded://unidic` |
 | `embed-dependency-unidic-cwj` | Embedded, for UniDic CWJ: `embedded://unidic-cwj` |
 | `embed-dependency-unidic-csj` | Embedded, for UniDic CSJ: `embedded://unidic-csj` |
 
-No model is published for the JUMAN dictionary. The filter has to come first among the token filters of the configuration:
+The release of Lindera has the models as archives too, such as `lindera-dependency-ipadic-7.4.2.zip`, which unpacks into `lindera-dependency-ipadic/dependency.model`. None is published for the JUMAN dictionary.
+
+The filter has to come first among the token filters of the configuration:
 
 ```yaml
 token_filters:
   - kind: "japanese_dependency"
     args:
-      model: "embedded://ipadic"
+      model: "/path/to/lindera-dependency-ipadic/dependency.model"
   # The other token filters follow.
 ```
 
-A path to a model file that is not absolute is read from the working directory of the process that loads the extension. A build without one of the features fails to load a configuration that names the filter.
+A path to a model file that is not absolute is read from the working directory of the process that loads the extension. With an embedded model, `model:` is `embedded://ipadic`, or that of the table. A build with none of the features, as an application that turns off the default features has it, fails to load a configuration that names the filter.
 
 The filter adds, removes and rewrites no token, and FTS5 receives only the text and the offsets of each token, so the index and the results of a query are the same as without the filter. Indexing takes longer: Lindera measured about 5.2 µs more per token. See [the documentation of the filter](https://lindera.github.io/lindera/lindera-dependency/token_filter.html).
 
@@ -216,7 +235,7 @@ LINDERA_SQLITE_LIB_DIR=$PWD/target/release cargo run --release --manifest-path e
 
 The example of [Search with dependency pairs](examples/rust/README.md) makes the pairs itself, and keeps them in a plain table. The extension can also index them, in a table of FTS5 for each form of the pairs, next to a table of the words of the same text, as a schema of Tantivy gives each field an analyzer. Two arguments of `tokenize` make that possible ([Create table using FTS5 with Lindera tokenizer](#create-table-using-fts5-with-lindera-tokenizer)): `config`, which gives each table a configuration file of its own, and `query any`, with which a string of a query finds the documents with any of its tokens.
 
-Two configurations make the pairs with IPADIC: [`resources/lindera-dependency-pairs.yml`](resources/lindera-dependency-pairs.yml), whose pairs are of the form `頭痛>治す`, and [`resources/lindera-dependency-pairs-particle.yml`](resources/lindera-dependency-pairs-particle.yml), whose pairs are of the form `頭痛/を>治す`. Each puts the token filter `japanese_dependency_pair` after `japanese_dependency`, so the extension has to be built with the dependency filter and its model for IPADIC. The archives of the releases are built without them.
+Two configurations make the pairs with IPADIC: [`resources/lindera-dependency-pairs.yml`](resources/lindera-dependency-pairs.yml), whose pairs are of the form `頭痛>治す`, and [`resources/lindera-dependency-pairs-particle.yml`](resources/lindera-dependency-pairs-particle.yml), whose pairs are of the form `頭痛/を>治す`. Each puts the token filter `japanese_dependency_pair` after `japanese_dependency`, and both name the embedded dictionary and the embedded model, so the extension has to be built with the two inside to run the statements below as they are:
 
 ```sh
 % make build FEATURES=embed-ipadic,embed-dependency-ipadic
@@ -401,13 +420,13 @@ Run the unit tests of the crate and those of the library of the examples in Rust
 % make e2e
 ```
 
-`make e2e` builds the extension in debug mode, in `target/debug`, with `embed-cjk`, as its tests need IPADIC, and runs `make test_debug` on it. It then links lindera-sqlite into the process of the tests, registers the tokenizer, which they make in code, and indexes and searches with it, without `LINDERA_CONFIG_FILE` ([Link into a Rust application](#link-into-a-rust-application)). Run the tests on the extension built in release mode, in `target/release`, with:
+`make e2e` builds the extension in debug mode, in `target/debug`, and runs `make test_debug` on it, with IPADIC and the model of the dependency filter for it, which it downloads from the release of Lindera into `.tmp`. It then links lindera-sqlite into the process of the tests, registers the tokenizer, which they make in code, and indexes and searches with it, without `LINDERA_CONFIG_FILE` ([Link into a Rust application](#link-into-a-rust-application)). Run the tests on the extension built in release mode, in `target/release`, with:
 
 ```sh
 % make e2e-release
 ```
 
-`make test_debug` and `make test_release` run the tests on the extension that the last build left in `target/debug` and in `target/release`, without building it.
+`make test_debug` and `make test_release` run the tests on the extension that the last build left in `target/debug` and in `target/release`, without building it. They read the dictionary from its files, so the extension can have any `FEATURES`.
 
 The tests of the UniDic and JUMAN configurations and of the dependency filter are behind the features they need. Run them, with the test of the IPADIC configuration, with:
 

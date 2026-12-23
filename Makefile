@@ -13,10 +13,10 @@ E2E_FEATURES := dependency-pair-indexes,in-process
 # `dependency_pairs` with IPADIC, which test-features runs it with and lint lints it with.
 EXAMPLES_FEATURES := embed-ipadic,embed-dependency-ipadic
 
-# The features that debug, release and build build the extension with: embed-cjk, as the archive
-# lindera-sqlite of a release, by default. "Build extension" in README.md lists the dictionaries of
-# the others.
-FEATURES ?= embed-cjk
+# The features that debug, release and build build the extension with, on top of the default ones:
+# none by default, as in a release, whose extension embeds no dictionary. "Embed a dictionary" in
+# README.md lists them.
+FEATURES ?=
 
 # The Python that configure makes the venv with, and that dictionary unpacks the archives with. The
 # scripts of a venv are in Scripts on Windows, and in bin elsewhere.
@@ -112,13 +112,15 @@ configure: ## Make the venv of Python that the tests or the examples need
 
 # dictionary downloads a dictionary and the model of the dependency filter for it from the release
 # of Lindera, IPADIC by default, as lindera-duckdb does, for the examples in Python, which name them
-# by their paths. It writes the configuration of resources/lindera-dependency-pairs.yml with the two
-# in place of the embedded ones, for an extension without them inside: make debug
-# FEATURES=dependency builds one. A configuration with the filter does not load into a build
-# without it, such as the one with embed-cjk, so the name of the file says what it makes. The paths
-# are relative to the repository, as in lindera-duckdb, and the extension reads them from the
-# working directory of the process that loads it. The Python unpacks the archives: the Git Bash of
-# Windows has no unzip. A second run downloads nothing.
+# by their paths, and for the end-to-end tests. It writes two configurations that name them in place
+# of the embedded ones, which an extension with no dictionary inside can load:
+#
+# - TEST_CONFIG_FILE, the configuration in resources/ for the dictionary, with its filters
+# - PAIRS_CONFIG_FILE, the one of resources/lindera-dependency-pairs.yml
+#
+# The paths are relative to the repository, as in lindera-duckdb, and the extension reads them from
+# the working directory of the process that loads it. The Python unpacks the archives: the Git Bash
+# of Windows has no unzip. A second run downloads nothing.
 LINDERA_VERSION ?= 7.4.2
 LINDERA_DICTIONARY ?= ipadic
 DICTIONARY_ZIP := .tmp/lindera-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).zip
@@ -126,7 +128,11 @@ MODEL_ZIP := .tmp/lindera-dependency-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).zi
 DICTIONARY_DIR := .tmp/dictionaries/$(LINDERA_VERSION)
 DICTIONARY_PATH := $(DICTIONARY_DIR)/lindera-$(LINDERA_DICTIONARY)
 MODEL_PATH := $(DICTIONARY_DIR)/lindera-dependency-$(LINDERA_DICTIONARY)/dependency.model
-CONFIG_FILE := .tmp/lindera-dependency-pairs-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).yml
+TEST_CONFIG_FILE := .tmp/lindera-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).yml
+PAIRS_CONFIG_FILE := .tmp/lindera-dependency-pairs-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).yml
+
+# lindera.yml is the configuration for IPADIC, and lindera-unidic.yml the one for each UniDic.
+RESOURCE_CONFIG_FILE := resources/lindera$(patsubst %,-%,$(filter-out ipadic,$(patsubst unidic-%,unidic,$(LINDERA_DICTIONARY)))).yml
 
 $(DICTIONARY_ZIP) $(MODEL_ZIP):
 	mkdir -p .tmp
@@ -143,13 +149,16 @@ $(MODEL_PATH): $(MODEL_ZIP)
 	$(PYTHON) -m zipfile -e $< $(DICTIONARY_DIR)
 	touch $@
 
-$(CONFIG_FILE): $(DICTIONARY_PATH)/metadata.json $(MODEL_PATH)
+$(TEST_CONFIG_FILE): $(RESOURCE_CONFIG_FILE) $(DICTIONARY_PATH)/metadata.json
+	sed 's|^  dictionary: .*|  dictionary: "$(DICTIONARY_PATH)"|' $< > $@
+
+$(PAIRS_CONFIG_FILE): $(DICTIONARY_PATH)/metadata.json $(MODEL_PATH)
 	printf 'segmenter:\n  mode: "normal"\n  dictionary: "%s"\n  keep_whitespace: false\n\ntoken_filters:\n  - kind: "japanese_dependency"\n    args:\n      model: "%s"\n  - kind: "japanese_dependency_pair"\n    args:\n      form: "word"\n' "$(DICTIONARY_PATH)" "$(MODEL_PATH)" > $@
 
-dictionary: $(CONFIG_FILE) ## Download the files that the tests or the examples need from the release of Lindera into .tmp, and write a configuration file for them
+dictionary: $(TEST_CONFIG_FILE) $(PAIRS_CONFIG_FILE) ## Download the files that the tests or the examples need from the release of Lindera into .tmp, and write a configuration file for them
 
 # build runs release, in a make of its own, as build of lindera-duckdb runs configure and release.
-# make build FEATURES=embed-ipadic builds the extension with IPADIC alone.
+# make build FEATURES=embed-ipadic builds the extension with IPADIC inside.
 build: ## Build the extension in release mode
 	$(MAKE) release
 
@@ -170,29 +179,32 @@ test: ## Run the tests of the Rust code, other than the end-to-end tests
 	cargo test --manifest-path examples/rust/Cargo.toml --locked
 
 # test_debug and test_release run the tests of the package e2e on the extension that the last
-# build left in target/debug and in target/release, with the configuration in
-# resources/lindera.yml, which needs IPADIC: build it with embed-ipadic or embed-cjk first. The
-# tests run in the directory of their package, so both paths are absolute.
-test_debug: ## Run the end-to-end tests on the extension in debug mode, without building it
-	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml
+# build left in target/debug and in target/release, with IPADIC and the model of the dependency
+# filter from the files of dictionary, which they make when they are not there. An extension reads
+# them whatever dictionaries it embeds, so any FEATURES will do. The tests read the paths of the
+# configurations from the root of the repository.
+TEST_CONFIG_FILES = LINDERA_CONFIG_FILE=$(TEST_CONFIG_FILE) LINDERA_DEPENDENCY_PAIRS_CONFIG_FILE=$(PAIRS_CONFIG_FILE)
 
-test_release: ## Run the end-to-end tests on the extension in release mode, without building it
-	LINDERA_CONFIG_FILE=$(CURDIR)/resources/lindera.yml LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/release cargo test --manifest-path e2e/Cargo.toml
+test_debug: $(TEST_CONFIG_FILE) $(PAIRS_CONFIG_FILE) ## Run the end-to-end tests on the extension in debug mode, without building it
+	$(TEST_CONFIG_FILES) LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/debug cargo test --manifest-path e2e/Cargo.toml
 
-# e2e and e2e-release build the extension with embed-cjk, whatever FEATURES says, as their tests
-# need IPADIC, and run test_debug and test_release, each in a make of its own, one after the other,
-# as e2e of lindera-duckdb does. e2e then links lindera-sqlite without its loadable extension into
+test_release: $(TEST_CONFIG_FILE) $(PAIRS_CONFIG_FILE) ## Run the end-to-end tests on the extension in release mode, without building it
+	$(TEST_CONFIG_FILES) LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/release cargo test --manifest-path e2e/Cargo.toml
+
+# e2e and e2e-release build the extension with the features in FEATURES, and run test_debug and
+# test_release, each in a make of its own, one after the other, as e2e of lindera-duckdb does. e2e
+# then links lindera-sqlite without its loadable extension into
 # the process of the tests, with the bundled SQLite of rusqlite, and registers the tokenizer, which
 # they make in code. Those tests run without the variables of the configuration, so that the
 # tokenizer of a table can only be the registered one, and check that the variables are not set.
 # They do not depend on the build of the extension, so e2e-release does not run them again.
 e2e: ## Build the extension in debug mode, and run the end-to-end tests
-	$(MAKE) debug FEATURES=embed-cjk
+	$(MAKE) debug
 	$(MAKE) test_debug
 	env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
 
 e2e-release: ## Build the extension in release mode, and run the end-to-end tests on it
-	$(MAKE) release FEATURES=embed-cjk
+	$(MAKE) release
 	$(MAKE) test_release
 
 bench: ## Run benchmarks

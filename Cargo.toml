@@ -64,7 +64,9 @@ embed-dependency-unidic-csj = [
 # or `register_auto_extension`. It changes libsqlite3-sys for the whole build, so an application
 # that bundles SQLite has to turn the default features of this crate off.
 extension = ["libsqlite3-sys/loadable_extension"]
-default = ["extension"] # No directories included
+# No dictionary and no model. The extension of a release has these features, as the one of
+# lindera-duckdb has `dependency`.
+default = ["extension", "dependency"]
 
 # The public items are the same in both modes, and the functions that register the tokenizer in
 # the process of an application exist only without the feature `extension`.

@@ -7,7 +7,7 @@
 
 use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
 use std::env::var_os;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
@@ -22,12 +22,17 @@ pub fn extension_path() -> PathBuf {
     PathBuf::from(dir).join(format!("{DLL_PREFIX}lindera_sqlite{DLL_SUFFIX}"))
 }
 
-/// Opens a database in memory with the extension loaded.
+/// Opens a database in memory with the extension loaded, and makes the root of the repository the
+/// working directory, which Cargo sets to the directory of this package: the configurations that
+/// `make dictionary` writes name the dictionary and the model by paths relative to the root, and the
+/// variables of the tests name the configurations so.
 ///
 /// # Panics
 ///
 /// Panics when the extension cannot be loaded, as [`extension_path`] does.
 pub fn open_with_extension() -> Connection {
+    std::env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))
+        .expect("the root of the repository should be a directory");
     let connection = Connection::open_in_memory().expect("SQLite should open a database");
     // SAFETY: The extension is the one built from this repository, and no SQL runs before it is
     // loaded.

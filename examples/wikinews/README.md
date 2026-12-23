@@ -37,14 +37,14 @@ The Python has to load extensions into its `sqlite3`, as [Compare with vector se
 
 ```shell
 make configure
-make build FEATURES=dependency
+make build
 .venv/bin/python examples/wikinews/index.py --extension target/release/liblindera_sqlite.so
 .venv/bin/python examples/wikinews/server.py --extension target/release/liblindera_sqlite.so
 ```
 
 Then open <http://127.0.0.1:8000/>. The server listens on the loopback address alone unless `--host` says otherwise; it has no authentication, and answers one search at a time.
 
-The extension is built with the dependency filter alone, `--features=dependency`, and has no dictionary inside: it is 3.7 MB, where the build with `embed-ipadic` and `embed-dependency-ipadic` is 58 MB. `index.py` downloads the dictionary, IPADIC, and the model of the dependency filter for it, from the [release of Lindera](https://github.com/lindera/lindera/releases) of the version of the build, which it reads in `Cargo.lock`: `lindera-ipadic-7.4.2.zip`, 10.5 MB, and `lindera-dependency-ipadic-7.4.2.zip`, 2.9 MB, which unpack to 52 MB in `examples/wikinews/data/lindera-7.4.2/`. A dictionary and the code that reads it have to be of the same version; `--lindera-version` names another. It then writes the configurations of the three FTS5 tables into `examples/wikinews/data/config/`: those of the repository, with the paths of the two in place of `embedded://ipadic`:
+The extension has the dependency filter by default, and no dictionary inside: it is 3.7 MB, where the build with `embed-ipadic` and `embed-dependency-ipadic` is 58 MB. `index.py` downloads the dictionary, IPADIC, and the model of the dependency filter for it, from the [release of Lindera](https://github.com/lindera/lindera/releases) of the version of the build, which it reads in `Cargo.lock`: `lindera-ipadic-7.4.2.zip`, 10.5 MB, and `lindera-dependency-ipadic-7.4.2.zip`, 2.9 MB, which unpack to 52 MB in `examples/wikinews/data/lindera-7.4.2/`. A dictionary and the code that reads it have to be of the same version; `--lindera-version` names another. It then writes the configurations of the three FTS5 tables into `examples/wikinews/data/config/`: those of the repository, with the paths of the two in place of `embedded://ipadic`:
 
 ```yaml
 segmenter:
@@ -65,7 +65,7 @@ token_filters:
 
 `index.py` also downloads the latest dump of the search index of the Japanese Wikinews from <https://dumps.wikimedia.org/other/cirrus_search_index/>, which has the text of each page without its markup, into `examples/wikinews/data/`, and the embedding model, about 150 MB, from the Hugging Face Hub. With the dump of 20261129, a file of 6.4 MB with 4,613 pages, it indexed the 4,111 that have a text, the others being redirects, in 247 and 241 seconds in two runs on a Ryzen AI Max+ 395, without a GPU, and made a database of 47 MB, with 292,770 different pairs without the particle; with the embedded dictionary, the same took 249 seconds. Before the example had the indexes of the pairs, it took 167 and 186 seconds in two runs, and the database was 34 MB. The model reads up to 2,048 tokens of an article, which cuts 13 of those articles. `--limit 200` indexes the first 200 articles alone, to try the example quickly. `--force` makes the database again when it is there. The database names the configurations of its three FTS5 tables by their paths, and they name the dictionary and the model by theirs, so make it again when the repository moves.
 
-The tests take the extension, built with the same feature, from `target/release` or `target/debug`, or from the path in `LINDERA_SQLITE_EXTENSION`. They download nothing: they read the dictionary and the model that `index.py` downloaded, so run it first, with `--limit 20` for a short run. Without them, the tests of the database and of the server are skipped, unless the extension has the two inside:
+The tests take the extension from `target/release` or `target/debug`, or from the path in `LINDERA_SQLITE_EXTENSION`. They download nothing: they read the dictionary and the model that `index.py` downloaded, so run it first, with `--limit 20` for a short run. Without them, the tests of the database and of the server are skipped, unless the extension has the two inside:
 
 ```shell
 .venv/bin/python -m unittest discover -s examples/wikinews -v
