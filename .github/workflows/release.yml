@@ -81,8 +81,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # The archive for SQLite WASM: the extension, which embeds no dictionary, and the script that loads
-  # it.
+  # The package lindera-sqlite-wasm of npm, whose extension embeds no dictionary.
   build-wasm:
     name: Build Wasm
     strategy:
@@ -118,21 +117,19 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Leaves the extension that it tested in target/wasm, which the next step archives.
+      # Leaves the package that it tested in target/wasm, which the next step archives.
       - name: Run test
         run: make test-wasm
 
-      - name: Create archive
-        run: |
-          ARCHIVE="lindera-sqlite-${{ matrix.platform.target }}-${GITHUB_REF_NAME//\//-}.zip"
-          python -m zipfile -c "$ARCHIVE" target/wasm/lindera_sqlite.wasm target/wasm/lindera_sqlite.js
-          python -m zipfile -l "$ARCHIVE"
+      - name: Create package
+        run: npm pack ./target/wasm
 
-      - name: Upload archive
+      # Not a .zip: Publish release adds the .zip files only, and Publish npm takes this one.
+      - name: Upload package
         uses: actions/upload-artifact@v7
         with:
-          name: lindera-sqlite-${{ matrix.platform.target }}
-          path: lindera-sqlite-*.zip
+          name: lindera-sqlite-wasm
+          path: lindera-sqlite-wasm-*.tgz
           if-no-files-found: error
           overwrite: true
 
@@ -196,4 +193,35 @@ jobs:
             echo "lindera-sqlite $version is already published."
           else
             cargo publish
+          fi
+
+  # The package comes after the release too. A version that npm has already is left as it is.
+  publish-npm:
+    name: Publish npm
+    needs: [publish-release]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@v8
+        with:
+          name: lindera-sqlite-wasm
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Publish npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: |
+          package=$(ls lindera-sqlite-wasm-*.tgz)
+          version=${package#lindera-sqlite-wasm-}
+          version=${version%.tgz}
+          if npm view "lindera-sqlite-wasm@$version" version 2>/dev/null | grep -Fxq "$version"; then
+            echo "lindera-sqlite-wasm $version is already published."
+          else
+            npm publish "./$package" --access public
           fi

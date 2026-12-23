@@ -10,9 +10,9 @@ const here = import.meta.dirname;
 const { version } = JSON.parse(readFileSync(join(here, 'package.json')));
 
 /**
- * The directory with lindera_sqlite.js and lindera_sqlite.wasm, which `make wasm` builds.
- * LINDERA_EXTENSION names another one, such as that of an unpacked archive of a release, relative to
- * the directory where npm was called, which npm gives in INIT_CWD.
+ * The package lindera-sqlite-wasm, which `make wasm` builds. LINDERA_EXTENSION names another
+ * directory of it, such as the one that npm installs, relative to the directory where npm was called,
+ * which npm gives in INIT_CWD.
  */
 const EXTENSION = process.env.LINDERA_EXTENSION
   ? resolve(process.env.INIT_CWD ?? '.', process.env.LINDERA_EXTENSION)
@@ -29,12 +29,12 @@ const TYPES = {
 };
 
 /**
- * Bundles a script of the example with the packages that it imports, and with the lindera_sqlite.js
- * of the directory `extension`.
+ * Bundles a script of the example with the packages that it imports, and with the
+ * lindera-sqlite-wasm of the directory `extension`.
  */
 export async function bundle({ alias, ...options }, extension = EXTENSION) {
   const { outputFiles } = await build({
-    alias: { 'lindera-sqlite': join(extension, 'lindera_sqlite.js'), ...alias },
+    alias: { 'lindera-sqlite-wasm': extension, ...alias },
     bundle: true,
     define: { LINDERA_VERSION: JSON.stringify(version) },
     format: 'esm',

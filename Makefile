@@ -260,7 +260,8 @@ help: ## Show help
 # wasm builds the extension for SQLite WASM, the official build of SQLite for the browser, with the
 # features in FEATURES. emcc of Emscripten links the static library of the crate, without its
 # loadable extension, into a side module: a module that takes its memory and the functions of SQLite
-# from the module that loads it. lindera_sqlite.js, which loads it, goes next to it.
+# from the module that loads it. With lindera_sqlite.js, which loads it, and the other files in
+# wasm/, target/wasm is the package lindera-sqlite-wasm of npm, at the version of the crate.
 WASM_TARGET := wasm32-unknown-emscripten
 WASM_DIR := target/wasm
 
@@ -268,7 +269,9 @@ wasm: ## Build the extension for SQLite WASM
 	cargo rustc --release --lib --crate-type staticlib --target $(WASM_TARGET) --locked --no-default-features --features="dependency $(FEATURES)"
 	mkdir -p $(WASM_DIR)
 	emcc target/$(WASM_TARGET)/release/liblindera_sqlite.a -o $(WASM_DIR)/lindera_sqlite.wasm -O3 -sSIDE_MODULE=2 -sEXPORTED_FUNCTIONS=_lindera_sqlite_wasm_init
-	cp wasm/lindera_sqlite.js $(WASM_DIR)
+	cp wasm/lindera_sqlite.js wasm/lindera_sqlite.d.ts wasm/README.md LICENSE $(WASM_DIR)
+	cargo metadata --no-deps --format-version=1 | jq --slurpfile package wasm/package.json '.packages[] | select(.name == "lindera-sqlite") | $$package[0] + {version}' > $(WASM_DIR)/package.json
+	test -s $(WASM_DIR)/package.json
 
 # test-wasm runs the tests of examples/wasm in Chrome, with IPADIC from the files of dictionary. One
 # of them compares the tokens with those of the native extension, which release builds.

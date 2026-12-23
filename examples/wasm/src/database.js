@@ -2,8 +2,7 @@
 // (OPFS) of the browser. This file is what an application of your own needs. It works in a page and
 // in a worker.
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-// lindera_sqlite.js, of `make wasm` or of a release.
-import { loadLindera } from 'lindera-sqlite';
+import { loadLindera } from 'lindera-sqlite-wasm';
 import { unzipSync } from 'fflate';
 
 let sqlite3;

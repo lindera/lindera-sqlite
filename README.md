@@ -8,7 +8,7 @@ It is a loadable extension of SQLite, and a crate that an application in Rust li
 
 ## Use a prebuilt extension
 
-Every [release](https://github.com/lindera/lindera-sqlite/releases) after 7.4.2 has one archive for each platform, `lindera-sqlite-<target>-<tag>.zip`, which holds the shared library alone. The extension embeds no dictionary: [get a dictionary](#get-a-dictionary), and name it in a [configuration](#set-environment-variable-for-lindera-configuration). Then skip to [Load extension](#load-extension), using the path of the unpacked library. The archive for `wasm32-unknown-emscripten`, from 7.4.3 on, is the one for the browser: see [SQLite WASM](#sqlite-wasm).
+Every [release](https://github.com/lindera/lindera-sqlite/releases) after 7.4.2 has one archive for each platform, `lindera-sqlite-<target>-<tag>.zip`, which holds the shared library alone. The extension embeds no dictionary: [get a dictionary](#get-a-dictionary), and name it in a [configuration](#set-environment-variable-for-lindera-configuration). Then skip to [Load extension](#load-extension), using the path of the unpacked library.
 
 The archives of the releases up to 7.4.2 have a dictionary inside the extension, and a `lindera.yml` that names it. To go from one of them to a later release, see [Move from an archive with a dictionary](#move-from-an-archive-with-a-dictionary).
 
@@ -413,7 +413,7 @@ Both print `日本語の全文検索`, and the binary needs no shared library of
 
 ## SQLite WASM
 
-The extension also runs in a browser, in [SQLite WASM](https://sqlite.org/wasm), the official build of SQLite for WebAssembly, which is `@sqlite.org/sqlite-wasm` on npm. SQLite WASM has no `load_extension()`, so the script `lindera_sqlite.js` loads the extension, `lindera_sqlite.wasm`, into it. SQLite WASM itself stays as it is.
+The extension also runs in a browser, in [SQLite WASM](https://sqlite.org/wasm), the official build of SQLite for WebAssembly, which is `@sqlite.org/sqlite-wasm` on npm. The package `lindera-sqlite-wasm` on npm, from 7.4.3 on, has the extension, `lindera_sqlite.wasm`, and the script that loads it, `lindera_sqlite.js`, as SQLite WASM has no `load_extension()`. SQLite WASM itself stays as it is.
 
 ### Run the example
 
@@ -428,21 +428,25 @@ The extension also runs in a browser, in [SQLite WASM](https://sqlite.org/wasm),
 
 Open <http://localhost:8080>. The page downloads IPADIC from the Lindera release once, and keeps it in the browser.
 
-`make wasm` writes `lindera_sqlite.wasm` and `lindera_sqlite.js` to `target/wasm`, and takes `FEATURES` as `make build` does. To run the example with the archive of a release, which needs neither Rust nor Emscripten, name the directory that it is unpacked in in `LINDERA_EXTENSION`.
+`make wasm` builds the package `lindera-sqlite-wasm` in `target/wasm`, for which it also needs `jq`, and takes `FEATURES` as `make build` does. To run the example with a package that is built already, which needs neither Rust nor Emscripten, name its directory, such as `node_modules/lindera-sqlite-wasm`, in `LINDERA_EXTENSION`.
 
 ### Use it in an application
 
-Serve the two files of the archive from the same directory of your site, and load the extension before you open a database:
+Install the two packages, and load the extension before you open a database:
+
+```sh
+% npm install @sqlite.org/sqlite-wasm lindera-sqlite-wasm
+```
 
 ```js
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { loadLindera } from './lindera_sqlite.js';
+import { loadLindera } from 'lindera-sqlite-wasm';
 
 const sqlite3 = await sqlite3InitModule();
 const files = await loadLindera(sqlite3);
 ```
 
-A bundler can move the script away from `lindera_sqlite.wasm`: then give the URL of the latter, as in `loadLindera(sqlite3, { module: '/lindera_sqlite.wasm' })`.
+Vite and webpack put `lindera_sqlite.wasm` in their output by themselves. With another bundler, such as esbuild, serve the file next to the script that it makes, or give its URL, as in `loadLindera(sqlite3, { module: '/lindera_sqlite.wasm' })`.
 
 A page has no directories of the computer, so the extension reads the files that the page gives it with `files.write(path, content)`, whose content is a string, an `ArrayBuffer` or a `Uint8Array`. Give it each file of the unpacked dictionary, and a configuration file that names their directory:
 
