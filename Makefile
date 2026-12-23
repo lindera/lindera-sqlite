@@ -214,20 +214,23 @@ test_release: $(TEST_CONFIG_FILE) $(PAIRS_CONFIG_FILE) ## Run the end-to-end tes
 	$(TEST_CONFIG_FILES) LINDERA_SQLITE_LIB_DIR=$(CURDIR)/target/release cargo test --manifest-path e2e/Cargo.toml
 
 # e2e and e2e-release build the extension with the features in FEATURES, and run test_debug and
-# test_release, each in a make of its own, one after the other, as e2e of lindera-duckdb does. e2e
-# then links lindera-sqlite without its loadable extension into
-# the process of the tests, with the bundled SQLite of rusqlite, and registers the tokenizer, which
-# they make in code. Those tests run without the variables of the configuration, so that the
-# tokenizer of a table can only be the registered one, and check that the variables are not set.
-# They do not depend on the build of the extension, so e2e-release does not run them again.
+# test_release, each in a make of its own, one after the other, as those of lindera-duckdb do. Both
+# then run TEST_IN_PROCESS, which links lindera-sqlite without its loadable extension into the
+# process of the tests, with the bundled SQLite of rusqlite, and registers the tokenizer, which they
+# make in code. Those tests run without the variables of the configuration, so that the tokenizer of
+# a table can only be the registered one, and check that the variables are not set. They do not
+# depend on the build of the extension: e2e-release has them for CI, which runs it on each platform.
+TEST_IN_PROCESS = env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
+
 e2e: ## Build the extension in debug mode, and run the end-to-end tests
 	$(MAKE) debug
 	$(MAKE) test_debug
-	env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
+	$(TEST_IN_PROCESS)
 
 e2e-release: ## Build the extension in release mode, and run the end-to-end tests on it
 	$(MAKE) release
 	$(MAKE) test_release
+	$(TEST_IN_PROCESS)
 
 bench: ## Run benchmarks
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk

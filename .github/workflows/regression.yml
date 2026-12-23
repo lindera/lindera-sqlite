@@ -6,11 +6,22 @@ on:
     branches:
       - main
   pull_request:
-    types: [opened, synchronize]
+
+# A new push to a pull request cancels the run of the push before it. The other runs have a group of
+# their own each, so that none of them is cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
-  format:
-    name: Format
+  # The format, clippy on all targets, with the features of each of the two jobs of tests below, and
+  # rustdoc, both with warnings as errors. The format and clippy cover the packages e2e, examples/rust
+  # and eval too. What they check does not depend on the platform, so one platform is enough.
+  lint:
+    name: Lint
     strategy:
       matrix:
         platform:
@@ -26,36 +37,50 @@ jobs:
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: ${{ matrix.toolchain }}
-          target: ${{ matrix.platform.target }}
           components: rustfmt, clippy
 
-      # The root, e2e, examples/rust and eval, which are packages of their own.
       - name: Check format
         run: make check-format
 
+      - name: Run clippy
+        run: make lint
+
+      - name: Run clippy with the features of Test features
+        run: make lint-features
+
+      - name: Check documentation
+        run: make check-docs
+
+      # help lists the targets with awk. This runs it with the awk of the Ubuntu runner, which is
+      # not the awk of macOS.
+      - name: Show help
+        run: make help
+
+  # Each platform of a release, on a runner of its own architecture.
   test:
     name: Test
-    needs: [format]
     strategy:
+      fail-fast: false
       matrix:
         platform:
           - runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-          - runner: macos-latest
-            target: aarch64-apple-darwin
           - runner: macos-26-intel
             target: x86_64-apple-darwin
+          - runner: macos-latest
+            target: aarch64-apple-darwin
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
-          - runner: windows-latest
+          - runner: windows-11-arm
             target: aarch64-pc-windows-msvc
-            skip_test_run: true
         toolchain: [stable]
     runs-on: ${{ matrix.platform.runner }}
-    env:
-      LINDERA_CONFIG_FILE: "./resources/lindera.yml"
+    # make runs its recipes with the sh of Git Bash on Windows.
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Run checkout
         uses: actions/checkout@v7
@@ -64,55 +89,30 @@ jobs:
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: ${{ matrix.toolchain }}
-          target: ${{ matrix.platform.target }}
-          components: rustfmt, clippy
+
+      # make dictionary, which make e2e-release needs, unpacks the archives of Lindera with it.
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
 
       - name: Run test
-        run: cargo test --target "${{ matrix.platform.target }}" --features=embed-cjk ${{ matrix.platform.skip_test_run == true && '--no-run' || '' }}
+        run: make test
 
-      # The extension as release.yml builds it, without a dictionary inside, on each of its
-      # platforms, so that the test below loads what a release ships. -v shows in the log that rustc
-      # gets -C lto.
-      - name: Build extension
-        run: cargo rustc -v --release --lib --crate-type cdylib --target "${{ matrix.platform.target }}"
+      # Builds the extension as a release does, without a dictionary inside, and loads it into SQLite
+      # with the dictionary of the Lindera release that it downloads. Then registers the tokenizer in
+      # the process of the tests, as an application that links lindera-sqlite does, which links
+      # differently on each platform.
+      - name: Load extension
+        run: make e2e-release
 
-      # IPADIC and the model of the dependency filter, from the release of Lindera, and the two
-      # configurations that name them, which the next step reads.
-      - name: Download the dictionary
-        if: matrix.platform.skip_test_run != true
-        shell: bash
-        run: make dictionary
-
-      # The names of the configurations end with the version of Lindera in the Makefile. The tests
-      # read their paths from the root of the repository.
-      - name: Load extension into SQLite
-        if: matrix.platform.skip_test_run != true
-        shell: bash
-        env:
-          LINDERA_SQLITE_LIB_DIR: "${{ github.workspace }}/target/${{ matrix.platform.target }}/release"
-        run: |
-          LINDERA_CONFIG_FILE=$(echo .tmp/lindera-ipadic-*.yml) \
-          LINDERA_DEPENDENCY_PAIRS_CONFIG_FILE=$(echo .tmp/lindera-dependency-pairs-ipadic-*.yml) \
-          cargo test --manifest-path e2e/Cargo.toml
-
-      # lindera-sqlite without its loadable extension, linked into the process of the tests with the
-      # bundled SQLite of rusqlite, as an application does, which links differently on each
-      # platform. The tests check that the variables of the configuration are not set, so `env -u`
-      # removes the one of the job, as `make e2e` does; bash has `env` on Windows too.
-      - name: Register the tokenizer in the process
-        if: matrix.platform.skip_test_run != true
-        shell: bash
-        run: env -u LINDERA_CONFIG_FILE -u LINDERA_CONFIG_PATH cargo test --manifest-path e2e/Cargo.toml --features=in-process --no-fail-fast --test in_process --test in_process_auto_extension
-
-  # The tests of the configurations of the other dictionaries, and of the dependency filter, are
-  # behind the features they need, and so is the example of search with dependency pairs in
-  # examples/rust, whose output examples/rust/README.md shows. What they check does not depend on the
+  # The tests of the embedded dictionaries, and of the dependency filter with its embedded model,
+  # are behind the features they need, and so are the examples of README.md and of
+  # examples/rust/README.md whose output they compare. What they check does not depend on the
   # platform, and the job above checks the extension itself on every platform, so one platform is
-  # enough. make test-features runs them, as it does locally, for the host, which is the target of
-  # the matrix.
+  # enough.
   test-features:
     name: Test features
-    needs: [format]
     strategy:
       matrix:
         platform:
@@ -128,54 +128,6 @@ jobs:
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: ${{ matrix.toolchain }}
-          target: ${{ matrix.platform.target }}
 
-      # The tests, the build of the extension with their features, the comparison of the output of
-      # the example of dependency pairs with examples/rust/README.md, the statements and the query
-      # of the indexes of dependency pairs in README.md, and the tests of eval, one of which
-      # computes the features of the documents of the example and checks them against the outputs
-      # of both. The statements name the configurations of the pairs that the extension can load:
-      # it embeds IPADIC and the model of the dependency filter for it.
       - name: Run test
         run: make test-features
-
-      # make test runs them too, after the tests of the crate with embed-cjk, which this job does
-      # not build.
-      - name: Run the tests of the library of the examples in Rust
-        run: cargo test --manifest-path examples/rust/Cargo.toml --locked
-
-  # clippy on all targets, of the root with the features of each of the two jobs of tests above and
-  # without the loadable extension, and of the packages e2e, examples/rust and eval, and rustdoc,
-  # all with warnings as errors. What they check does not depend on the platform, so one platform
-  # is enough. The targets of the Makefile hold the commands, so that they run the same locally.
-  lint:
-    name: Lint
-    needs: [format]
-    strategy:
-      matrix:
-        platform:
-          - runner: ubuntu-latest
-        toolchain: [stable]
-    runs-on: ${{ matrix.platform.runner }}
-    steps:
-      - name: Run checkout
-        uses: actions/checkout@v7
-
-      - name: Install toolchain
-        uses: dtolnay/rust-toolchain@v1
-        with:
-          toolchain: ${{ matrix.toolchain }}
-          components: clippy
-
-      - name: Run clippy
-        run: make lint
-
-      - name: Run clippy with the features of the tests of the configurations
-        run: make lint-features
-
-      - name: Check documentation
-        run: make check-docs
-
-      # The awk of help, on the awk of Linux.
-      - name: Show help
-        run: make help
