@@ -1,0 +1,35 @@
+{
+  "name": "lindera-sqlite-wasm",
+  "type": "module",
+  "description": "Lindera tokenizer for the FTS5 of SQLite WASM: full-text search of Japanese, Korean and Chinese in the browser.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lindera/lindera-sqlite.git"
+  },
+  "homepage": "https://github.com/lindera/lindera-sqlite#sqlite-wasm",
+  "keywords": [
+    "sqlite",
+    "fts5",
+    "tokenizer",
+    "morphological",
+    "analysis",
+    "wasm",
+    "webassembly"
+  ],
+  "files": [
+    "lindera_sqlite.js",
+    "lindera_sqlite.d.ts",
+    "lindera_sqlite.wasm"
+  ],
+  "main": "./lindera_sqlite.js",
+  "types": "./lindera_sqlite.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lindera_sqlite.d.ts",
+      "default": "./lindera_sqlite.js"
+    },
+    "./lindera_sqlite.wasm": "./lindera_sqlite.wasm",
+    "./package.json": "./package.json"
+  }
+}

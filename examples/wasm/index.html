@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lindera in SQLite WASM</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --line: light-dark(#d5d9de, #3a4048);
+        --muted: light-dark(#5a6470, #9aa5b1);
+        --accent: light-dark(#0b6bcb, #6cb6ff);
+        --error: light-dark(#b3261e, #ff8a80);
+      }
+      body {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+        font: 1rem/1.6 system-ui, sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 1rem;
+        align-items: end;
+        margin: 1rem 0;
+      }
+      label {
+        display: grid;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      select,
+      button,
+      textarea {
+        padding: 0.4rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 0.375rem;
+        font: inherit;
+      }
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        font: 0.875rem/1.5 ui-monospace, monospace;
+      }
+      #run {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      #status {
+        color: var(--muted);
+      }
+      #status[data-state='error'] {
+        color: var(--error);
+        white-space: pre-wrap;
+      }
+      #result {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 0.875rem;
+      }
+      th,
+      td {
+        padding: 0.3rem 0.75rem;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Lindera in SQLite WASM</h1>
+    <p>
+      SQLite, the extension and the dictionary run in this page. The dictionary is downloaded once,
+      and kept in the origin private file system of the browser.
+    </p>
+    <fieldset id="form" disabled>
+      <div class="row">
+        <label>Dictionary <select id="dictionary"></select></label>
+        <button id="remove" type="button">Remove the dictionary</button>
+        <label>
+          Example
+          <select id="example">
+            <option value="tokens">Tokens of a text</option>
+            <option value="search">Full-text search (Japanese)</option>
+          </select>
+        </label>
+      </div>
+      <textarea id="sql" rows="12" spellcheck="false" aria-label="SQL"></textarea>
+      <div class="row"><button id="run" type="button">Run</button></div>
+    </fieldset>
+    <p id="status" role="status"></p>
+    <div id="result"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

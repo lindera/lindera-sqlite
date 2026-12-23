@@ -10,4 +10,5 @@ The examples of lindera-sqlite search Japanese text on SQLite with the extension
 | [`python/compare.py`](python/compare.py) | [Compare with vector search](python/README.md): full-text search, dependency pairs, vector search and three hybrid ways, side by side |
 | [`python/direction/`](python/direction/) | [Check the direction of a relation](python/direction/README.md): whether a way to search tells apart two documents that differ in the direction of a relation alone |
 | [`python/requirements.txt`](python/requirements.txt) | The Python packages of `compare.py` and of the scripts of `direction/`, at the versions they were run with |
+| [`wasm/`](wasm/) | [Run SQLite and the extension in a browser](../README.md#run-the-example): a page that splits text into tokens and searches it, with SQLite WASM and a dictionary that it keeps in the browser |
 | [`wikinews/`](wikinews/) | [Search Wikinews in a web application](wikinews/README.md): a web application in Python that indexes the articles of the Japanese Wikinews, and searches them by keywords, with or without the dependency pairs, by vectors, and by the hybrid of the two |

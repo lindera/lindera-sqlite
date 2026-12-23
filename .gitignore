@@ -19,3 +19,6 @@ __pycache__/
 
 .serena/
 .mcp.json
+
+# The packages of the example of SQLite WASM.
+examples/wasm/node_modules/

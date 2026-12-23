@@ -129,9 +129,16 @@ pub fn register_auto_extension(tokenizer: Tokenizer) -> Result<(), c_int> {
     *AUTO_EXTENSION_TOKENIZER
         .lock()
         .unwrap_or_else(PoisonError::into_inner) = Some(tokenizer);
-    // SQLite keeps an entry point once, however many times it is given.
-    let rc = unsafe { libsqlite3_sys::sqlite3_auto_extension(Some(auto_extension_entry_point)) };
+    let rc = register_default_auto_extension();
     if rc == SQLITE_OK { Ok(()) } else { Err(rc) }
+}
+
+/// Registers `lindera_tokenizer` as [`register_auto_extension`] does, with the tokenizer that it was
+/// given last, or with none, so that the tables take the configuration that `LINDERA_CONFIG_FILE`
+/// names. Returns the result code of `sqlite3_auto_extension`.
+pub(crate) fn register_default_auto_extension() -> c_int {
+    // SQLite keeps an entry point once, however many times it is given.
+    unsafe { libsqlite3_sys::sqlite3_auto_extension(Some(auto_extension_entry_point)) }
 }
 
 /// The entry point that SQLite calls on each connection it opens after

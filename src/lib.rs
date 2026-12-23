@@ -93,6 +93,8 @@ mod extension;
 mod fts5;
 #[cfg(not(feature = "extension"))]
 mod in_process;
+#[cfg(all(target_os = "emscripten", not(feature = "extension")))]
+mod wasm;
 
 use std::path::Path;
 
