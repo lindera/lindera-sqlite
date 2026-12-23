@@ -1,8 +1,9 @@
 name: Release
 
+# A tag makes a release. A run by hand on a branch builds and tests the archives, and publishes
+# nothing.
 on:
   workflow_dispatch:
-
   push:
     tags:
       - "v*.*.*"
@@ -11,124 +12,37 @@ permissions:
   contents: read
 
 jobs:
-  format:
-    name: Format
-    strategy:
-      matrix:
-        platform:
-          - runner: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-        toolchain: [stable]
-    runs-on: ${{ matrix.platform.runner }}
-    steps:
-      - name: Run checkout
-        uses: actions/checkout@v7
-
-      - name: Install toolchain
-        uses: dtolnay/rust-toolchain@v1
-        with:
-          toolchain: ${{ matrix.toolchain }}
-          target: ${{ matrix.platform.target }}
-          components: rustfmt, clippy
-
-      # The root, e2e, examples/rust and eval, which are packages of their own.
-      - name: Check format
-        run: make check-format
-
-  test:
-    name: Test
-    needs: [format]
-    strategy:
-      matrix:
-        platform:
-          - runner: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-          - runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
-          - runner: macos-latest
-            target: aarch64-apple-darwin
-          - runner: macos-26-intel
-            target: x86_64-apple-darwin
-          - runner: windows-latest
-            target: x86_64-pc-windows-msvc
-          - runner: windows-latest
-            target: aarch64-pc-windows-msvc
-            skip_test_run: true
-        toolchain: [stable]
-    runs-on: ${{ matrix.platform.runner }}
-    env:
-      LINDERA_CONFIG_FILE: "./resources/lindera.yml"
-    steps:
-      - name: Run checkout
-        uses: actions/checkout@v7
-
-      - name: Install toolchain
-        uses: dtolnay/rust-toolchain@v1
-        with:
-          toolchain: ${{ matrix.toolchain }}
-          target: ${{ matrix.platform.target }}
-          components: rustfmt, clippy
-
-      - name: Run test
-        run: cargo test --target "${{ matrix.platform.target }}" --features=embed-cjk ${{ matrix.platform.skip_test_run == true && '--no-run' || '' }}
-
-  create-release:
-    name: Create release
-    needs: [test]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      # The release stays a draft until publish-release, so that it is never public without its
-      # archives. A release that exists, from an earlier run for the tag, is left as it is.
-      - name: Create a draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
-            echo "Release $TAG exists (draft: $draft)."
-          else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Release $TAG" --generate-notes
-          fi
-
+  # One archive for each platform, whose extension embeds no dictionary.
   build:
     name: Build
-    needs: [create-release]
     strategy:
+      fail-fast: false
       matrix:
-        # The extension embeds no dictionary, so each platform has one archive, which holds the
-        # extension alone. README.md says how to download a dictionary and name it in a
-        # configuration of resources/.
         platform:
           - runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            archive: .zip
-            extension: ".so"
+            library: liblindera_sqlite.so
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            archive: .zip
-            extension: ".so"
-          - runner: macos-latest
-            target: aarch64-apple-darwin
-            archive: .zip
-            extension: ".dylib"
+            library: liblindera_sqlite.so
           - runner: macos-26-intel
             target: x86_64-apple-darwin
-            archive: .zip
-            extension: ".dylib"
+            library: liblindera_sqlite.dylib
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+            library: liblindera_sqlite.dylib
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
-            archive: .zip
-            extension: ".dll"
-          - runner: windows-latest
+            library: lindera_sqlite.dll
+          - runner: windows-11-arm
             target: aarch64-pc-windows-msvc
-            archive: .zip
-            extension: ".dll"
+            library: lindera_sqlite.dll
         toolchain: [stable]
     runs-on: ${{ matrix.platform.runner }}
-    permissions:
-      contents: write
+    # make runs its recipes with the sh of Git Bash on Windows.
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Run checkout
         uses: actions/checkout@v7
@@ -137,97 +51,94 @@ jobs:
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: ${{ matrix.toolchain }}
-          target: ${{ matrix.platform.target }}
-          components: rustfmt, clippy
 
-      # The cdylib alone: with the rlib of Cargo.toml in the same call of rustc, as cargo build has
-      # it, cargo leaves out the LTO of the release profile, without a warning. The job Test of
-      # regression.yml builds and loads the extension in the same way.
-      - name: Compile
-        run: cargo rustc --release --lib --crate-type cdylib --target=${{ matrix.platform.target }}
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
 
-      - name: Create artifact for Linux
-        if: runner.os == 'Linux'
-        run: zip --junk-paths lindera-sqlite-${{ matrix.platform.target }}-${{ github.ref_name }}${{ matrix.platform.archive }} target/${{ matrix.platform.target }}/release/liblindera_sqlite${{ matrix.platform.extension }}
+      - name: Run test
+        run: make test
 
-      - name: Create artifact for Windows
-        if: runner.os == 'Windows'
-        run: powershell Compress-Archive -DestinationPath lindera-sqlite-${{ matrix.platform.target }}-${{ github.ref_name }}${{ matrix.platform.archive }} -Path target/${{ matrix.platform.target }}/release/lindera_sqlite${{ matrix.platform.extension }}
+      # Leaves the extension that it loaded in target/release, which the next step archives.
+      - name: Load extension
+        run: make e2e-release
 
-      - name: Create artifact for OSX
-        if: runner.os == 'macOS'
-        run: zip --junk-paths lindera-sqlite-${{ matrix.platform.target }}-${{ github.ref_name }}${{ matrix.platform.archive }} target/${{ matrix.platform.target }}/release/liblindera_sqlite${{ matrix.platform.extension }}
-
-      # The archive goes to the draft release. A release that is already public keeps the archives
-      # it was published with: when this job runs again for it, it uploads nothing.
-      - name: Upload artifact
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-          ARCHIVE: lindera-sqlite-${{ matrix.platform.target }}-${{ github.ref_name }}${{ matrix.platform.archive }}
+      # The zipfile of Python is the same on every platform: Git Bash has no zip. The name of a
+      # branch, in a run by hand, can have slashes, which the name of a file cannot.
+      - name: Create archive
         run: |
-          draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
-          if [ "$draft" != "true" ]; then
-            echo "::notice::Release $TAG is already public: its archives are left as they are."
-            exit 0
-          fi
-          gh release upload "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --clobber
+          ARCHIVE="lindera-sqlite-${{ matrix.platform.target }}-${GITHUB_REF_NAME//\//-}.zip"
+          python -m zipfile -c "$ARCHIVE" target/release/${{ matrix.platform.library }}
+          python -m zipfile -l "$ARCHIVE"
 
+      # overwrite: a job that runs again replaces the archive of its first run.
+      - name: Upload archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: lindera-sqlite-${{ matrix.platform.target }}
+          path: lindera-sqlite-*.zip
+          if-no-files-found: error
+          overwrite: true
+
+  # The release becomes public, and the latest, with every archive on it. A draft that was made for
+  # the tag before keeps its notes. A release that is already public is left as it is, so that
+  # running this workflow again for an older tag does not take Latest from a newer release.
   publish-release:
     name: Publish release
-    # The release becomes public, and the latest, with every archive on it. A release that is
-    # already public is left as it is, so that running this workflow again for an older tag does
-    # not take Latest from a newer release.
     needs: [build]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Publish the draft release
+      - name: Download archives
+        uses: actions/download-artifact@v8
+        with:
+          path: archives
+          merge-multiple: true
+
+      - name: Publish release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
-          if [ "$draft" != "true" ]; then
-            echo "::notice::Release $TAG is already public: it is left as it is."
-            exit 0
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+            if [ "$draft" != "true" ]; then
+              echo "::notice::Release $TAG is already public: it is left as it is."
+              exit 0
+            fi
+          else
+            gh release create "$TAG" --draft --verify-tag --title "Release $TAG" --generate-notes
           fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release upload "$TAG" archives/*.zip --clobber
+          gh release edit "$TAG" --draft=false --latest
 
-  publish-crates:
+  # The crate comes after the release. A version that crates.io has already is left as it is.
+  publish-crate:
     name: Publish crate
     needs: [publish-release]
-    strategy:
-      matrix:
-        platform:
-          - runner: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-        toolchain: [stable]
-    runs-on: ${{ matrix.platform.runner }}
-    env:
-      LINDERA_CONFIG_FILE: "./resources/lindera.yml"
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Run checkout
         uses: actions/checkout@v7
 
       - name: Install toolchain
         uses: dtolnay/rust-toolchain@v1
         with:
-          toolchain: ${{ matrix.toolchain }}
-          target: ${{ matrix.platform.target }}
-          components: rustfmt, clippy
+          toolchain: stable
 
-      - name: Publish lindera-sqlite
+      - name: Publish crate
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_TOKEN }}
         run: |
-          LINDERA_SQLITE_VERSION=$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name=="lindera-sqlite") | .version')
-          LINDERA_SQLITE_VERSIONS=$(curl -s -XGET https://crates.io/api/v1/crates/lindera-sqlite | jq -r 'select(.versions != null) | .versions[].num')
+          version=$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name=="lindera-sqlite") | .version')
+          versions=$(curl -s -XGET https://crates.io/api/v1/crates/lindera-sqlite | jq -r 'select(.versions != null) | .versions[].num')
           # One version to a line, matched whole and as a fixed string: 7.4.2 is not in 7.4.20.
-          if printf '%s\n' "${LINDERA_SQLITE_VERSIONS}" | grep -Fxq "${LINDERA_SQLITE_VERSION}"; then
-            echo "lindera-sqlite ${LINDERA_SQLITE_VERSION} has already published"
+          if printf '%s\n' "$versions" | grep -Fxq "$version"; then
+            echo "lindera-sqlite $version is already published."
           else
             cargo publish
           fi
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_TOKEN }}

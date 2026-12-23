@@ -420,7 +420,7 @@ Run the unit tests of the crate and those of the library of the examples in Rust
 % make e2e
 ```
 
-`make e2e` builds the extension in debug mode, in `target/debug`, and runs `make test_debug` on it, with IPADIC and the model of the dependency filter for it, which it downloads from the release of Lindera into `.tmp`. It then links lindera-sqlite into the process of the tests, registers the tokenizer, which they make in code, and indexes and searches with it, without `LINDERA_CONFIG_FILE` ([Link into a Rust application](#link-into-a-rust-application)). Run the tests on the extension built in release mode, in `target/release`, with:
+`make e2e` builds the extension in debug mode, in `target/debug`, and runs `make test_debug` on it, with IPADIC and the model of the dependency filter for it, which it downloads from the release of Lindera into `.tmp`. It then links lindera-sqlite into the process of the tests, registers the tokenizer, which they make in code, and indexes and searches with it, without `LINDERA_CONFIG_FILE` ([Link into a Rust application](#link-into-a-rust-application)). Run the same tests, with the extension built in release mode, in `target/release`, with:
 
 ```sh
 % make e2e-release
