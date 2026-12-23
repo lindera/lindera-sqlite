@@ -31,7 +31,8 @@ endif
 # Every target is phony: make would take a file or a directory of the same name, such as e2e, for
 # an up-to-date target.
 .PHONY: clean clean-all format check-format lint lint-features check-docs configure dictionary build \
-	debug release test test-features test_debug test_release e2e e2e-release bench tag help
+	debug release test test-features test_debug test_release e2e e2e-release bench tag help wasm \
+	test-wasm
 
 # The root, which is lindera-sqlite, and e2e, examples/rust and eval are packages of their own, each
 # with a Cargo.lock and a target directory of its own. The lint and the test targets run cargo with
@@ -249,3 +250,30 @@ tag: ## Make a new tag for the current version, which starts the Release workflo
 help: ## Show help
 	@echo "Available targets:"
 	@awk 'BEGIN { FS = ":.*## " } /^##@ / { head[++n] = substr($$0, 5); s = n; next } /^[a-zA-Z0-9_-]+:.*## / { name[++n] = $$1; desc[n] = $$2; sec[n] = s; if (length($$1) > w[s]) w[s] = length($$1) } END { for (i = 1; i <= n; i++) if (i in head) printf "\n%s:\n", head[i]; else printf "  %-" w[sec[i]] "s  %s\n", name[i], desc[i] }' $(firstword $(MAKEFILE_LIST))
+
+#############################################
+### Targets of lindera-sqlite only
+#############################################
+
+##@ Targets of lindera-sqlite only
+
+# wasm builds the extension for SQLite WASM, the official build of SQLite for the browser, with the
+# features in FEATURES. emcc of Emscripten links the static library of the crate, without its
+# loadable extension, into a side module: a module that takes its memory and the functions of SQLite
+# from the module that loads it. lindera_sqlite.js, which loads it, goes next to it.
+WASM_TARGET := wasm32-unknown-emscripten
+WASM_DIR := target/wasm
+
+wasm: ## Build the extension for SQLite WASM
+	cargo rustc --release --lib --crate-type staticlib --target $(WASM_TARGET) --locked --no-default-features --features="dependency $(FEATURES)"
+	mkdir -p $(WASM_DIR)
+	emcc target/$(WASM_TARGET)/release/liblindera_sqlite.a -o $(WASM_DIR)/lindera_sqlite.wasm -O3 -sSIDE_MODULE=2 -sEXPORTED_FUNCTIONS=_lindera_sqlite_wasm_init
+	cp wasm/lindera_sqlite.js $(WASM_DIR)
+
+# test-wasm runs the tests of examples/wasm in Chrome, with IPADIC from the files of dictionary. One
+# of them compares the tokens with those of the native extension, which release builds.
+test-wasm: $(DICTIONARY_PATH)/metadata.json $(MODEL_PATH) ## Build the extension for SQLite WASM, and test it and its example in Chrome
+	$(MAKE) wasm
+	$(MAKE) release
+	npm ci --prefix examples/wasm
+	LINDERA_TEST_ARCHIVE="$(DICTIONARY_ZIP)" LINDERA_TEST_DICTIONARY="$(DICTIONARY_PATH)" LINDERA_TEST_MODEL="$(MODEL_PATH)" npm test --prefix examples/wasm

@@ -1,0 +1,20 @@
+{
+  "name": "lindera-sqlite-wasm-example",
+  "version": "7.4.2",
+  "description": "Example of the SQLite extension lindera-sqlite in a browser, with SQLite WASM",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-reporter=spec test/*.test.js"
+  },
+  "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4"
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.3.0",
+    "sqlite-wasm-oldest": "npm:@sqlite.org/sqlite-wasm@3.44.2-build3"
+  }
+}

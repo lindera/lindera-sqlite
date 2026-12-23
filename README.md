@@ -4,11 +4,11 @@ lindera-sqlite is a C ABI library which exposes a [FTS5](https://www.sqlite.org/
 
 When used as a custom FTS5 tokenizer this enables application to support Chinese, Japanese and Korean in full-text search.
 
-It is a loadable extension of SQLite, and a crate that an application in Rust links into its own binary with the SQLite of rusqlite ([Link into a Rust application](#link-into-a-rust-application)).
+It is a loadable extension of SQLite, and a crate that an application in Rust links into its own binary with the SQLite of rusqlite ([Link into a Rust application](#link-into-a-rust-application)). It also runs in a browser, in the official build of SQLite for WebAssembly ([SQLite WASM](#sqlite-wasm)).
 
 ## Use a prebuilt extension
 
-Every [release](https://github.com/lindera/lindera-sqlite/releases) after 7.4.2 has one archive for each platform, `lindera-sqlite-<target>-<tag>.zip`, which holds the shared library alone. The extension embeds no dictionary: [get a dictionary](#get-a-dictionary), and name it in a [configuration](#set-environment-variable-for-lindera-configuration). Then skip to [Load extension](#load-extension), using the path of the unpacked library.
+Every [release](https://github.com/lindera/lindera-sqlite/releases) after 7.4.2 has one archive for each platform, `lindera-sqlite-<target>-<tag>.zip`, which holds the shared library alone. The extension embeds no dictionary: [get a dictionary](#get-a-dictionary), and name it in a [configuration](#set-environment-variable-for-lindera-configuration). Then skip to [Load extension](#load-extension), using the path of the unpacked library. The archive for `wasm32-unknown-emscripten`, from 7.4.3 on, is the one for the browser: see [SQLite WASM](#sqlite-wasm).
 
 The archives of the releases up to 7.4.2 have a dictionary inside the extension, and a `lindera.yml` that names it. To go from one of them to a later release, see [Move from an archive with a dictionary](#move-from-an-archive-with-a-dictionary).
 
@@ -411,6 +411,63 @@ Both print `日本語の全文検索`, and the binary needs no shared library of
 - The application uses the same Lindera 7 as lindera-sqlite, so that the `Tokenizer` it makes is the type that the functions take, and a rusqlite of the libsqlite3-sys of lindera-sqlite, 0.41, as rusqlite 0.44 is: Cargo links one libsqlite3-sys into a build, and fails to resolve the dependencies of an application with another. lindera-sqlite 7.4.1 is on libsqlite3-sys 0.40, as rusqlite 0.43 is, and Cargo picks it for an application on rusqlite 0.43.
 - With the default features of lindera-sqlite left on, they turn on the feature `loadable_extension` of libsqlite3-sys for the whole build, and rusqlite does not compile: `error[E0308]: mismatched types` in `rusqlite-0.44.0/src/auto_extension.rs`.
 
+## SQLite WASM
+
+The extension also runs in a browser, in [SQLite WASM](https://sqlite.org/wasm), the official build of SQLite for WebAssembly, which is `@sqlite.org/sqlite-wasm` on npm. SQLite WASM has no `load_extension()`, so the script `lindera_sqlite.js` loads the extension, `lindera_sqlite.wasm`, into it. SQLite WASM itself stays as it is.
+
+### Run the example
+
+[`examples/wasm`](examples/wasm) is a page that splits text into tokens and searches it with FTS5, in the browser alone. Besides Rust, it needs [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) 6.0.9, with `emcc` on the `PATH`, and Node.js 22.12 or later:
+
+```sh
+% rustup target add wasm32-unknown-emscripten
+% make wasm
+% npm ci --prefix examples/wasm
+% npm start --prefix examples/wasm
+```
+
+Open <http://localhost:8080>. The page downloads IPADIC from the Lindera release once, and keeps it in the browser.
+
+`make wasm` writes `lindera_sqlite.wasm` and `lindera_sqlite.js` to `target/wasm`, and takes `FEATURES` as `make build` does. To run the example with the archive of a release, which needs neither Rust nor Emscripten, name the directory that it is unpacked in in `LINDERA_EXTENSION`.
+
+### Use it in an application
+
+Serve the two files of the archive from the same directory of your site, and load the extension before you open a database:
+
+```js
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { loadLindera } from './lindera_sqlite.js';
+
+const sqlite3 = await sqlite3InitModule();
+const files = await loadLindera(sqlite3);
+```
+
+A bundler can move the script away from `lindera_sqlite.wasm`: then give the URL of the latter, as in `loadLindera(sqlite3, { module: '/lindera_sqlite.wasm' })`.
+
+A page has no directories of the computer, so the extension reads the files that the page gives it with `files.write(path, content)`, whose content is a string, an `ArrayBuffer` or a `Uint8Array`. Give it each file of the unpacked dictionary, and a configuration file that names their directory:
+
+```js
+for (const name of names) {
+  const response = await fetch(`/lindera-ipadic/${name}`);
+  files.write(`/lindera/ipadic/${name}`, await response.arrayBuffer());
+}
+files.write('/lindera/lindera.yml', 'segmenter:\n  mode: "normal"\n  dictionary: "/lindera/ipadic"\n');
+
+const db = new sqlite3.oo1.DB();
+db.exec("CREATE VIRTUAL TABLE docs USING fts5(body, tokenize = 'lindera_tokenizer')");
+```
+
+`/lindera/lindera.yml` is what `LINDERA_CONFIG_FILE` names elsewhere, and the option `configFile` of `loadLindera` changes it. A table can name another file with [`config`](#create-table-using-fts5-with-lindera-tokenizer). A user dictionary and the model of `japanese_dependency` are files to give in the same way.
+
+[`examples/wasm/src/database.js`](examples/wasm/src/database.js) also downloads and unpacks a dictionary, and keeps it in the [origin private file system](https://developer.mozilla.org/en-US/docs/Web/API/File_System_API/Origin_private_file_system) (OPFS) of the browser, so that it is downloaded once. The releases on GitHub do not allow a page of another site to read their files (CORS), so host the dictionary yourself.
+
+Keep in mind:
+
+- The files given to the extension are in memory only, so give them each time the page loads, before it opens a database whose tables use them. The database itself can be in OPFS, as SQLite WASM has it
+- A dictionary takes memory twice, in the files and in SQLite WASM, whatever the number of the tables that use it. Once a table is open, `files.remove(path)` lets go of the files, and a table opened later needs them again
+- When SQLite says `error in tokenizer constructor`, the cause, such as a file that is missing, is on the console, or goes to the function in the option `onMessage`
+- SQLite has no interface for this way to load an extension, so a new version of SQLite WASM can stop it from working. It is tested with 3.44.2 and 3.55.0, in Chrome only, and does not support the build of SQLite WASM for 64 bits
+
 ## Test
 
 Run the unit tests of the crate and those of the library of the examples in Rust, which reads their documents and queries, and load the built extension into SQLite to index and search with it:
@@ -435,6 +492,14 @@ The tests of the UniDic and JUMAN configurations and of the dependency filter ar
 ```
 
 It also builds the extension with those features, in `target/debug`, and runs on it the example of [Search with dependency pairs](examples/rust/README.md) with IPADIC, whose output it compares with the one that `examples/rust/README.md` shows, and the statements and the query of [Index dependency pairs](#index-dependency-pairs), whose output it compares with the one above. Last, it runs the tests of `eval`, the program of [Measuring the weights](#measuring-the-weights), on that build.
+
+Build the extension for SQLite WASM, and test it and [its example](#run-the-example) in Chrome, which has to be installed, with:
+
+```sh
+% make test-wasm
+```
+
+It compares the tokens with those of the native extension, which it builds in `target/release`. It runs on Linux and macOS, and needs what the example does, but Node.js 24.
 
 ## Lint
 
