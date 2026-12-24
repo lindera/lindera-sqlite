@@ -125,7 +125,7 @@ configure: ## Make the venv of Python that the tests or the examples need
 # The paths are relative to the repository, as in lindera-duckdb, and the extension reads them from
 # the working directory of the process that loads it. The Python unpacks the archives: the Git Bash
 # of Windows has no unzip. A second run downloads nothing.
-LINDERA_VERSION ?= 7.4.2
+LINDERA_VERSION ?= 7.4.3
 LINDERA_DICTIONARY ?= ipadic
 DICTIONARY_ZIP := .tmp/lindera-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).zip
 MODEL_ZIP := .tmp/lindera-dependency-$(LINDERA_DICTIONARY)-$(LINDERA_VERSION).zip

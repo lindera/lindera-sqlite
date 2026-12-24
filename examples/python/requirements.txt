@@ -4,7 +4,7 @@
 # its build for the CPU, from its own index, is far smaller than the one that PyPI gives:
 #
 #     pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-lindera==7.4.2
+lindera==7.4.3
 sentence-transformers==6.3.0
 sqlite-vec==0.1.9
 transformers==5.25.0

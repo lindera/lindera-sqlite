@@ -779,9 +779,9 @@ dependencies = [
 
 [[package]]
 name = "lindera"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d28e6cc679d21e4a8e8d36bad1f8c361f1fa65d96dec01ae89b482572abbdb3f"
+checksum = "0cf7b487723b38ca49338c54ef49bec2a9d55ed830cd3e45ca725b86d681ab82"
 dependencies = [
  "lindera-analysis",
  "lindera-segmenter",
@@ -789,9 +789,9 @@ dependencies = [
 
 [[package]]
 name = "lindera-analysis"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14b47dd01aa60a4e50ee0e91338f771f1e0d971c7b0d6e272675398ff0458fbb"
+checksum = "e3ac33e382b6b3b508b54c7a1bbb57a9c99e0d10957ab41c2038435aa5e0b34e"
 dependencies = [
  "anyhow",
  "daachorse",
@@ -811,18 +811,18 @@ dependencies = [
 
 [[package]]
 name = "lindera-cc-cedict"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b749c70a51e8a5229353c85da1febe5c7c17f36ddee1178dbbfd5a4cce7d02a6"
+checksum = "008570aae33971bc92c5b60c32a66f006913bd7f423fd3dabbc3dbe49079eff4"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-crf"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd46095a8a523234d69e7d7e886805e6dccdc1f8a701a859a87324f59b291989"
+checksum = "0abfcc291531f01374a83776dd461b262e17fbf2e2077e108f1e05d8f7211fba"
 dependencies = [
  "hashbrown",
  "rkyv",
@@ -830,18 +830,18 @@ dependencies = [
 
 [[package]]
 name = "lindera-dependency"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f276b77c76414eeba6ac3905c7b12284438f2909c34077abb199d65a9a6388f"
+checksum = "e31176d4fa6a83091b2a3ac33e11083147ed77892425acc700ede9733a323bd1"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-dictionary"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7837c9b66265abcb62753b95c43995d5c1f1b4cfc6f66641a9b637ee91b0b412"
+checksum = "8f24efb2e0d6d3f03c898665069ee79a0b5037f200617ff3b860d29819405c71"
 dependencies = [
  "anyhow",
  "byteorder",
@@ -873,54 +873,54 @@ dependencies = [
 
 [[package]]
 name = "lindera-ipadic"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64b9712ab570defd9d753ed49ab1b6eb890e9ba46fd87b5b6b3ca46881abc523"
+checksum = "ba3f69ee0da11d04badfdb71f75d623a49396000da4847c05d07a9b066ddfc32"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-ipadic-neologd"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61d905e114b723ac03490220491eb8a0d2d5fda09646c411601f2fd9ea13c7cd"
+checksum = "17cf68799d1a5fdc6733b9327b3348939beac41454edd889ed81dcb9df9b9e7a"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-jieba"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba8351119b059edd6210e2908e49378d1b73275387c63884e64092a3b7f83a76"
+checksum = "f89c2a3d7247bba40d483aa87d4710ef7b60b2752f3f35d8fd9e29fad48873f2"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-jumandic"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1c474d9ccf6190d122aaaf5d2eb06fb894893b9e11c282f217421e2be04e734"
+checksum = "6783289987858e24fb9a612489fc0ab525a696d1f8805d35c92b80e06cc320a3"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-ko-dic"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88833260b41a1d3e5ea22568c14036160df33ccc89c326bd6b912b1e30fd863b"
+checksum = "00865d02992face482e3cce524613749138eaebd225661e936b2d7674bc842b5"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-segmenter"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b0f81057b23704e80e803f5118c971d5e9e3edf07c1988c9812bf11d4f1804e"
+checksum = "613867a3712e283c34fe4ff8d1d85aad94d8e6b94c70bc9dce1676032268b2a5"
 dependencies = [
  "anyhow",
  "lindera-cc-cedict",
@@ -942,7 +942,7 @@ dependencies = [
 
 [[package]]
 name = "lindera-sqlite"
-version = "7.4.2"
+version = "7.4.3"
 dependencies = [
  "criterion",
  "libc",
@@ -952,9 +952,9 @@ dependencies = [
 
 [[package]]
 name = "lindera-unidic"
-version = "7.4.2"
+version = "7.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e70497512d2d8f8d3aaad99e03c3d22e39b4bba42ded153401fa69db2356ceaf"
+checksum = "2f5c02577b5fa7a27ca6553e8be99bd8b0ccfd00a6c65d452b274af37c96c7f1"
 dependencies = [
  "lindera-dictionary",
 ]
