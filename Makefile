@@ -31,8 +31,8 @@ endif
 # Every target is phony: make would take a file or a directory of the same name, such as e2e, for
 # an up-to-date target.
 .PHONY: clean clean-all format check-format lint lint-features check-docs configure dictionary build \
-	debug release test test-features test_debug test_release e2e e2e-release bench tag help wasm \
-	test-wasm
+	debug release test test-features test_debug test_release e2e e2e-release wasm test-wasm \
+	bench tag help
 
 # The root, which is lindera-sqlite, and e2e, examples/rust and eval are packages of their own, each
 # with a Cargo.lock and a target directory of its own. The lint and the test targets run cargo with
@@ -50,7 +50,8 @@ endif
 #############################################
 
 # These targets have the names, the descriptions and the options of the targets of lindera-duckdb,
-# but for the names DuckDB and SQLite. Their commands are those that the SQLite extension needs.
+# but for the names of the products (DuckDB and SQLite, DuckDB-Wasm and SQLite WASM), in the same
+# order. Their commands are those that the SQLite extension needs.
 
 ##@ Targets of both lindera-duckdb and lindera-sqlite
 
@@ -233,30 +234,6 @@ e2e-release: ## Build the extension in release mode, and run the end-to-end test
 	$(MAKE) test_release
 	$(TEST_IN_PROCESS)
 
-bench: ## Run benchmarks
-	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk
-
-# tag reads the version once, in the shell, and stops when cargo or jq gives no version, rather
-# than make the tag v.
-tag: ## Make a new tag for the current version, which starts the Release workflow
-	version=$$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name == "lindera-sqlite") | .version') && \
-	if [ -z "$$version" ]; then echo "tag: no version of lindera-sqlite in cargo metadata" >&2; exit 1; fi && \
-	git tag "v$$version" && \
-	git push origin "v$$version"
-
-# help reads this Makefile only, and takes the width of the column of the names from the longest
-# name in each section, so that the section of the targets of both repositories looks the same in
-# both.
-help: ## Show help
-	@echo "Available targets:"
-	@awk 'BEGIN { FS = ":.*## " } /^##@ / { head[++n] = substr($$0, 5); s = n; next } /^[a-zA-Z0-9_-]+:.*## / { name[++n] = $$1; desc[n] = $$2; sec[n] = s; if (length($$1) > w[s]) w[s] = length($$1) } END { for (i = 1; i <= n; i++) if (i in head) printf "\n%s:\n", head[i]; else printf "  %-" w[sec[i]] "s  %s\n", name[i], desc[i] }' $(firstword $(MAKEFILE_LIST))
-
-#############################################
-### Targets of lindera-sqlite only
-#############################################
-
-##@ Targets of lindera-sqlite only
-
 # wasm builds the extension for SQLite WASM, the official build of SQLite for the browser, with the
 # features in FEATURES. emcc of Emscripten links the static library of the crate, without its
 # loadable extension, into a side module: a module that takes its memory and the functions of SQLite
@@ -280,3 +257,21 @@ test-wasm: $(DICTIONARY_PATH)/metadata.json $(MODEL_PATH) ## Build the extension
 	$(MAKE) release
 	npm ci --prefix examples/wasm
 	LINDERA_TEST_ARCHIVE="$(DICTIONARY_ZIP)" LINDERA_TEST_DICTIONARY="$(DICTIONARY_PATH)" LINDERA_TEST_MODEL="$(MODEL_PATH)" npm test --prefix examples/wasm
+
+bench: ## Run benchmarks
+	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo bench --features=embed-cjk
+
+# tag reads the version once, in the shell, and stops when cargo or jq gives no version, rather
+# than make the tag v.
+tag: ## Make a new tag for the current version, which starts the Release workflow
+	version=$$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[] | select(.name == "lindera-sqlite") | .version') && \
+	if [ -z "$$version" ]; then echo "tag: no version of lindera-sqlite in cargo metadata" >&2; exit 1; fi && \
+	git tag "v$$version" && \
+	git push origin "v$$version"
+
+# help reads this Makefile only, and takes the width of the column of the names from the longest
+# name in each section, so that the section of the targets of both repositories looks the same in
+# both.
+help: ## Show help
+	@echo "Available targets:"
+	@awk 'BEGIN { FS = ":.*## " } /^##@ / { head[++n] = substr($$0, 5); s = n; next } /^[a-zA-Z0-9_-]+:.*## / { name[++n] = $$1; desc[n] = $$2; sec[n] = s; if (length($$1) > w[s]) w[s] = length($$1) } END { for (i = 1; i <= n; i++) if (i in head) printf "\n%s:\n", head[i]; else printf "  %-" w[sec[i]] "s  %s\n", name[i], desc[i] }' $(firstword $(MAKEFILE_LIST))
