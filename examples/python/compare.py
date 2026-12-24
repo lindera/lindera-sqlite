@@ -26,8 +26,8 @@ Run it from the root of the repository, with the extension built with IPADIC, an
 and the model of Lindera, which `make dictionary` downloads:
 
     python examples/python/compare.py --extension target/release/liblindera_sqlite.so \
-        --dictionary .tmp/dictionaries/7.4.2/lindera-ipadic \
-        --model .tmp/dictionaries/7.4.2/lindera-dependency-ipadic/dependency.model
+        --dictionary .tmp/dictionaries/7.4.3/lindera-ipadic \
+        --model .tmp/dictionaries/7.4.3/lindera-dependency-ipadic/dependency.model
 """
 
 import argparse
