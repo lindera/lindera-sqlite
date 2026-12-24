@@ -74,6 +74,8 @@ A table whose `tokenize` has no argument `config` reads the file of the variable
 
 ## Then start SQLite
 
+[`examples/cli`](examples/cli/README.md) has the steps from here to [Search data](#search-data) as a SQL file, with a configuration file for a downloaded dictionary, to run in the SQLite CLI.
+
 ```sh
 % sqlite3 example.db
 ```

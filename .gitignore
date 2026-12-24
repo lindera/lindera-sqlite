@@ -11,6 +11,10 @@ target
 # The dump and the database of the example of Wikinews.
 examples/wikinews/data/
 
+# The dictionary downloaded for the example of the SQLite CLI.
+examples/cli/lindera-*/
+examples/cli/lindera-*.zip
+
 # The venv that `make configure` makes, and the files that `make dictionary` downloads.
 .venv/
 .tmp/
