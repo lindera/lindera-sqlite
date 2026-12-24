@@ -1,0 +1,5 @@
+# IPADIC, unpacked in this directory. A relative path is resolved against the working directory of
+# SQLite, not against the directory of this file.
+segmenter:
+  mode: "normal"
+  dictionary: "lindera-ipadic"
