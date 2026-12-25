@@ -1,11 +1,12 @@
 """The tests of the example of Wikinews. They need no embedding model: a fake one stands in.
 
 The tests of the database and of the server load the extension of lindera-sqlite, built with
-the dependency filter, from the path in LINDERA_SQLITE_EXTENSION, or from target/release or
-target/debug of the repository. They read the dictionary and the model of the dependency filter
-that index.py downloaded into examples/wikinews/data/, or, with an extension that was built with
-them inside (the features embed-ipadic and embed-dependency-ipadic), those. The tests download
-nothing, and are skipped when no extension makes the dependency pairs either way.
+the dependency filter, from the path in LINDERA_SQLITE_EXTENSION, or from the file that the
+build makes in target/release or target/debug of the repository, whose name depends on the
+platform. They read the dictionary and the model of the dependency filter that index.py
+downloaded into examples/wikinews/data/, or, with an extension that was built with them inside
+(the features embed-ipadic and embed-dependency-ipadic), those. The tests download nothing, and
+are skipped when no extension makes the dependency pairs either way.
 
 Run them from the root of the repository:
 
@@ -16,6 +17,7 @@ import json
 import math
 import os
 import sqlite3
+import sys
 import tempfile
 import threading
 import unittest
@@ -28,6 +30,10 @@ import search
 import server
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+
+# The file of the extension that the build makes, as cargo names a cdylib on each platform: with
+# `lib` and `.dylib` on macOS, without `lib` on Windows, and with `lib` and `.so` elsewhere.
+LIBRARY = {"darwin": "liblindera_sqlite.dylib", "win32": "lindera_sqlite.dll"}.get(sys.platform, "liblindera_sqlite.so")
 
 # The configurations of the tests are written here, and removed when the tests end.
 CONFIGURATIONS = tempfile.TemporaryDirectory()
@@ -61,7 +67,7 @@ def extension():
     """The built extension of lindera-sqlite that makes the dependency pairs, with the
     configurations that it makes them with, or None twice."""
     candidates = [os.environ.get("LINDERA_SQLITE_EXTENSION")] + [
-        ROOT / "target" / profile / "liblindera_sqlite.so" for profile in ("release", "debug")
+        ROOT / "target" / profile / LIBRARY for profile in ("release", "debug")
     ]
     for candidate in candidates:
         if not candidate or not Path(candidate).is_file():

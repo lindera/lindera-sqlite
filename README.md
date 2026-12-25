@@ -80,6 +80,13 @@ A table whose `tokenize` has no argument `config` reads the file of the variable
 % sqlite3 example.db
 ```
 
+The SQLite CLI of macOS, `/usr/bin/sqlite3`, is built without the loading of extensions, and `.load` fails there with `Error: unknown command or invalid arguments:  "load"`. Start the one of Homebrew instead, which Homebrew does not put on the `PATH`:
+
+```sh
+% brew install sqlite
+% "$(brew --prefix sqlite)/bin/sqlite3" example.db
+```
+
 ## Load extension
 
 ```sql

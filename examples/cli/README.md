@@ -1,6 +1,6 @@
 # Search with a downloaded dictionary
 
-This example tokenizes text and searches it with FTS5 in the SQLite CLI, with IPADIC downloaded from the [Lindera releases](https://github.com/lindera/lindera/releases). It needs the SQLite CLI, `sqlite3`, with FTS5 and the loading of extensions, and an extension built with `make build`, as the [README of the repository](../../README.md#build-extension) says. It was run with the SQLite CLI 3.46.1 of Ubuntu.
+This example tokenizes text and searches it with FTS5 in the SQLite CLI, with IPADIC downloaded from the [Lindera releases](https://github.com/lindera/lindera/releases). It needs the SQLite CLI, `sqlite3`, with FTS5 and the loading of extensions, and an extension built with `make build`, as the [README of the repository](../../README.md#build-extension) says. The SQLite CLI of macOS, `/usr/bin/sqlite3`, does not load extensions: [Then start SQLite](../../README.md#then-start-sqlite) says which one to use there. It was run with the SQLite CLI 3.46.1 of Ubuntu, and with 3.54.0 of Homebrew on macOS.
 
 | File | Contents |
 | --- | --- |
@@ -18,6 +18,12 @@ unzip lindera-ipadic-7.4.3.zip
 sqlite3 < search.sql
 ```
 
+On macOS, run the last command with the SQLite CLI of Homebrew:
+
+```sh
+"$(brew --prefix sqlite)/bin/sqlite3" < search.sql
+```
+
 `sqlite3` without the name of a file opens a database in memory, which goes away when it ends.
 
 It prints the tokens of `東京に行く`, and then the documents that have any of the words of the query `東京 OR 限定`, the best match first:
@@ -32,6 +38,8 @@ id|body|score
 1|関西国際空港限定トートバッグを買った。|-1.12064343163539e-06
 3|関西の空港から東京へ飛んだ。|-1.02200488997555e-06
 ```
+
+The SQLite CLI 3.54.0 prints the same scores with 17 significant digits, `-1.8056155507559396e-06` for the first.
 
 The extension has no function that tokenizes text, so `search.sql` indexes `東京に行く` in a table of its own, and reads its tokens back with [`fts5vocab`](https://www.sqlite.org/fts5.html#the_fts5vocab_virtual_table_module).
 
