@@ -81,5 +81,5 @@ cmp groups.jsonl examples/python/direction/groups.jsonl
 What the check does not measure:
 
 - The sentences are made by the author from patterns. No query of a user is among them.
-- A way chooses between two documents. Nothing is ranked among many documents, as [Measuring the weights](../../../README.md#measuring-the-weights) does.
+- A way chooses between two documents. Nothing is ranked among many documents, as [Measuring the Weights](https://lindera.github.io/lindera-sqlite/guide/measuring_weights.html) does.
 - Documents that differ in the direction alone favor the dependency pairs: nothing else tells them apart.

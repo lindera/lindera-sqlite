@@ -3,6 +3,8 @@
 //! A SQLite FTS5 (Full-Text Search 5) tokenizer extension that provides support for
 //! Chinese, Japanese, and Korean (CJK) text analysis using the Lindera morphological analyzer.
 //!
+//! The guides for users and for developers are at <https://lindera.github.io/lindera-sqlite/>.
+//!
 //! ## Features
 //!
 //! - **CJK Language Support**: Tokenizes Chinese, Japanese, and Korean text using Lindera

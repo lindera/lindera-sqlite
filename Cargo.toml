@@ -9,8 +9,8 @@ readme = "README.md"
 keywords = ["morphological", "analysis", "library", "sqlite"]
 categories = ["text-processing"]
 license = "MIT"
-# The picture of a README of the examples, which a build does not need.
-exclude = ["examples/wikinews/search.png"]
+# The picture of a README of the examples, and the documentation, which a build does not need.
+exclude = ["examples/wikinews/search.png", "docs/"]
 
 [features]
 embed-ipadic = [

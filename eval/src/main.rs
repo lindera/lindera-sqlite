@@ -28,8 +28,9 @@
 //! - the words, plus the BM25 of the pairs times a weight;
 //! - the words, times 1 plus a weight for each pair.
 //!
-//! It also measures the statement of the section "Index dependency pairs" of the README, with its
-//! three tables of the extension, each with `query any` and its configuration in `resources/`:
+//! It also measures the statement of the section "Index the pairs" of the page of the
+//! documentation `docs/src/guide/dependency_pairs.md`, with its three tables of the extension,
+//! each with `query any` and its configuration in `resources/`:
 //! `words_any`, `pairs_any` and `particles_any`, queried with the question whole, in double
 //! quotes. Two more ways come from their `-bm25()`:
 //!
@@ -81,14 +82,14 @@ const RELATIVE_WEIGHTS: [f64; 6] = [0.0, 0.05, 0.1, 0.25, 0.5, 1.0];
 /// The weights of the example before this measurement: 1.0 for a pair A and 2.0 for a pair B.
 const FORMER: Way = Way::Constant(1.0, 2.0);
 
-/// The weights of the section "Index dependency pairs" before this measurement: the pairs once,
+/// The weights of the section "Index the pairs" before this measurement: the pairs once,
 /// and the pairs with a particle twice.
 const SECTION_FORMER: Way = Way::Section(1.0, 2.0);
 
 /// The configuration of `lindera_tokenizer` for the table of the text: that of the examples.
 const CONFIG: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/ipadic.yml");
 
-/// The tables of the section "Index dependency pairs", each with its configuration in
+/// The tables of the section "Index the pairs", each with its configuration in
 /// `resources/`: the words, the pairs, and the pairs with a particle.
 const SECTION_TABLES: [(&str, &str); 3] = [
     (
@@ -176,7 +177,7 @@ fn read_questions(path: &Path) -> Result<Vec<Question>, Box<dyn Error>> {
 }
 
 /// The tables of a connection: the text, the pairs A and B, each pair as one token, and the
-/// tables of the section "Index dependency pairs" ([`SECTION_TABLES`]). They are contentless, so
+/// tables of the section "Index the pairs" ([`SECTION_TABLES`]). They are contentless, so
 /// that `'delete-all'` empties them for each question, without creating them, and reading the
 /// configurations of the tokenizer, again.
 fn schema() -> String {
@@ -279,7 +280,7 @@ struct Features {
     bm25_a: f64,
     /// `-bm25(pairs_b)` of the pairs B of the question.
     bm25_b: f64,
-    /// Whether the words of the section "Index dependency pairs" find it.
+    /// Whether the words of the section "Index the pairs" find it.
     section_found: bool,
     /// `-bm25(words_any)` of the question; 0 when the words of the section do not find it.
     section_words: f64,
@@ -425,7 +426,7 @@ enum Way {
     Bm25(f64, f64),
     /// The words, times 1 plus a weight for each pair A and each pair B.
     Relative(f64, f64),
-    /// The score of the words of the section "Index dependency pairs".
+    /// The score of the words of the section "Index the pairs".
     SectionWords,
     /// The words of the section, plus its pairs and its pairs with a particle, each the BM25 of
     /// `query any` times a weight.
@@ -658,7 +659,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         (FORMER, "the example"),
     );
     println!();
-    println!("The section \"Index dependency pairs\":");
+    println!("The section \"Index the pairs\":");
     print_table(
         dev,
         test,
@@ -887,9 +888,10 @@ mod tests {
     }
 
     /// The features of the 20 documents of the example for Q1, which agree with the outputs of
-    /// the example and of the section "Index dependency pairs" in `README.md`. It needs the
-    /// extension, built with IPADIC and its model of dependencies, in `LINDERA_SQLITE_LIB_DIR`:
-    /// `make test-features` builds it so and runs the tests of `eval` on it.
+    /// the example and of the section "Index the pairs" in `docs/src/guide/dependency_pairs.md`.
+    /// It needs the extension, built with IPADIC and its model of dependencies, in
+    /// `LINDERA_SQLITE_LIB_DIR`: `make test-features` builds it so and runs the tests of `eval` on
+    /// it.
     #[test]
     fn test_features_agree_with_the_example() {
         let documents = documents();

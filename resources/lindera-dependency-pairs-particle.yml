@@ -1,9 +1,9 @@
 # The dependency pairs of a text, of the form `word_particle`, with IPADIC: `頭痛/を>治す` for
 # 頭痛を治す. The particle tells the subject from the object, which the form `word` of
 # lindera-dependency-pairs.yml does not. A bunsetsu without a particle gives no pair. A table of
-# FTS5 names this file with the argument `config` of `tokenize` (see "Index dependency pairs" in
-# README.md). The extension has to be built with the features `embed-ipadic` and
-# `embed-dependency-ipadic`.
+# FTS5 names this file with the argument `config` of `tokenize` (see "Index the pairs" in
+# docs/src/guide/dependency_pairs.md). The extension has to be built with the features
+# `embed-ipadic` and `embed-dependency-ipadic`.
 segmenter:
   mode: "normal"
   dictionary: "embedded://ipadic"

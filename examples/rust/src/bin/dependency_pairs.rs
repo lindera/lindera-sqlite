@@ -46,8 +46,8 @@ use rusqlite::{Connection, params};
 /// The boost for each pair A of the query that a document has.
 ///
 /// The weights are those with the best nDCG@10 on the split dev of JQaRA, with
-/// FTS5, among those that `eval/` tries (the section "Measuring the weights"
-/// of the README): the pairs A raise the documents, and the pairs B, which add
+/// FTS5, among those that `eval/` tries (the page "Measuring the Weights" of
+/// the documentation): the pairs A raise the documents, and the pairs B, which add
 /// the particle, add little to them.
 const WEIGHT_A: f64 = 1.0;
 

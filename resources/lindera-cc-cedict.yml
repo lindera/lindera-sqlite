@@ -1,9 +1,7 @@
 segmenter:
   mode: "normal"
   dictionary: "embedded://cc-cedict"
-  # user_dictionary:
-  #   path: "./resources/cc-cedict_simple.csv"
-  #   kind: "cc-cedict"
+  # user_dictionary: "./resources/cc-cedict_simple.csv"
   keep_whitespace: false
 
 character_filters:

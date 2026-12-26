@@ -1,0 +1,27 @@
+# Upgrade
+
+The version of lindera-sqlite is that of the Lindera it is made with. A new version of Lindera can change the tokens of a text, and an index holds the tokens of the version that made it.
+
+## Rebuild an index
+
+A query is tokenized with the extension that is loaded now, and the documents were indexed with the one that was loaded then. When the two give different tokens for the same text, a query can miss the documents that it should find. After a move to a release of another version of Lindera, or to another version of the dictionary, or after a change of the filters, rebuild each table once, with the `rebuild` command of FTS5:
+
+```sql
+INSERT INTO docs(docs) VALUES('rebuild');
+```
+
+`rebuild` reads the text again, from the table itself or from its external content, and tokenizes it with the tokenizer of now. A contentless table, made with `content = ''`, has no text to read: make it again, and insert the documents again.
+
+Release 7.2.0 changed which tokens two configurations remove: `resources/lindera.yml`, for IPADIC, removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A phrase query no longer matches text indexed with the earlier configuration: rebuild such a table.
+
+## Move from an archive with a dictionary
+
+The archives of the releases up to 7.4.2 have the dictionary inside the extension, and a `lindera.yml` that names it with `embedded://`. The extension of a later release embeds no dictionary. To move from one of those archives:
+
+1. Download the dictionary that the archive had, of the version of the new release ([Get a dictionary](configuration.md#get-a-dictionary)). `lindera-sqlite-ipadic` had IPADIC, and the others the dictionary of their name; `lindera-sqlite`, with no dictionary in its name, had IPADIC, ko-dic and Jieba, and its `lindera.yml` names IPADIC.
+2. Change the line `dictionary:` of the `lindera.yml` of the archive from `embedded://ipadic`, or that of its dictionary, to the directory of the downloaded one. Keep its filters.
+3. Replace the shared library.
+
+An index stays valid when the version of the dictionary and the filters are the same as those it was made with. When the new release is of another version of Lindera, the tokens can differ: [rebuild the index](#rebuild-an-index).
+
+Or build the extension with the dictionary inside ([Embedded Dictionaries](embedded_dictionaries.md)), and keep the `lindera.yml` as it is.

@@ -1,5 +1,5 @@
 //! The code that the examples of lindera-sqlite in Rust (`src/bin/`) share with the measurement in
-//! `eval/` and the end-to-end test of the section "Index dependency pairs" of the README: the
+//! `eval/` and the end-to-end test of the section "Index the pairs" of the documentation: the
 //! documents and the queries that the examples search, read from `examples/documents.tsv` and
 //! `examples/queries.tsv`, which the example in Python reads too; how FTS5 queries are written for
 //! them; and how to open SQLite with the extension. With the feature `dependency`, [`pairs`] makes

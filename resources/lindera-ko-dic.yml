@@ -1,9 +1,7 @@
 segmenter:
   mode: "normal"
   dictionary: "embedded://ko-dic"
-  # user_dictionary:
-  #   path: "./resources/ko-dic_simple.csv"
-  #   kind: "ko-dic"
+  # user_dictionary: "./resources/ko-dic_simple.csv"
   keep_whitespace: false
 
 character_filters:
