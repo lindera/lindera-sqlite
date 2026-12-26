@@ -7,7 +7,7 @@
     "type": "git",
     "url": "git+https://github.com/lindera/lindera-sqlite.git"
   },
-  "homepage": "https://github.com/lindera/lindera-sqlite#sqlite-wasm",
+  "homepage": "https://lindera.github.io/lindera-sqlite/guide/wasm.html",
   "keywords": [
     "sqlite",
     "fts5",

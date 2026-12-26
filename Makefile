@@ -14,8 +14,8 @@ E2E_FEATURES := dependency-pair-indexes,in-process
 EXAMPLES_FEATURES := embed-ipadic,embed-dependency-ipadic
 
 # The features that debug, release and build build the extension with, on top of the default ones:
-# none by default, as in a release, whose extension embeds no dictionary. "Embed a dictionary" in
-# README.md lists them.
+# none by default, as in a release, whose extension embeds no dictionary. The page "Embedded
+# Dictionaries" of the documentation, docs/src/guide/embedded_dictionaries.md, lists them.
 FEATURES ?=
 
 # The Python that configure makes the venv with, and that dictionary unpacks the archives with. The
@@ -83,7 +83,7 @@ check-format: ## Check the format of the code, as the CI does
 
 # lint runs clippy on the root with the features of test, on the root without the loadable
 # extension (no default features), as an application links it, on the package e2e, on the examples
-# in Rust, and on eval, the measurement of "Measuring the weights" in README.md.
+# in Rust, and on eval, the measurement of the page "Measuring the Weights" of the documentation.
 lint: ## Run clippy on all targets, with warnings as errors
 	cargo clippy --all-targets --locked --features=embed-cjk -- -D warnings
 	cargo clippy --all-targets --locked --no-default-features --features=embed-ipadic -- -D warnings
@@ -188,12 +188,13 @@ test: ## Run the tests of the Rust code, other than the end-to-end tests
 # IPADIC, and compares its output with the one in the code block between two markers of
 # examples/rust/README.md, which awk prints; the example sets LINDERA_CONFIG_FILE itself, to its
 # configuration for IPADIC. It then runs the test `dependency_pair_indexes` of e2e, which runs the
-# statements and the query of the section "Index dependency pairs" of README.md, and compares the
-# output with the one there. Last, it runs the tests of eval, the program of "Measuring the weights"
-# in README.md, which builds only with IPADIC and the model of its dependency filter: one of them
-# computes, on that build, the features of the documents of the example, and checks them against
-# the outputs of the example and of the section. They run last, so that a change of the example or
-# of the section fails first the checks above, whose diff shows it.
+# statements and the query of the section "Index the pairs" of docs/src/guide/dependency_pairs.md,
+# and compares the output with the one there. Last, it runs the tests of eval, the program of the
+# page "Measuring the Weights" of the documentation, which builds only with IPADIC and the model
+# of its dependency filter: one of them computes, on that build, the features of the documents of
+# the example, and checks them against the outputs of the example and of the section. They run
+# last, so that a change of the example or of the section fails first the checks above, whose diff
+# shows it.
 test-features: ## Run the tests and the checks that need the features of the dictionaries and the dependency filter
 	LINDERA_CONFIG_FILE=./resources/lindera.yml cargo test --locked --features=$(TEST_FEATURES)
 	$(MAKE) debug FEATURES=$(TEST_FEATURES)

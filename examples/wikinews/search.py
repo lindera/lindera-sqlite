@@ -63,8 +63,8 @@ import sqlite_vec
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONFIG = ROOT / "examples" / "ipadic.yml"
 
-# The configurations of the two tables of the dependency pairs, those of the section "Index
-# dependency pairs" of the README of the repository. Each runs the dependency filter of Lindera
+# The configurations of the two tables of the dependency pairs, those of the section "Index the
+# pairs" of the documentation of the repository. Each runs the dependency filter of Lindera
 # and replaces the words by the pairs: of the form `頭痛>治す` for the first, and with the
 # particle, `頭痛/を>治す`, for the second. The extension has to be built with the dependency
 # filter for them: the feature dependency.
@@ -92,7 +92,7 @@ BACKSLASH = chr(92)
 # What the keywords add to the score of an article, with the dependencies on, for each pair of
 # the query that it has: 1 for a pair without the particle, and 0.05 more when it has the pair
 # with the particle too. These are the weights that the repository measured on a set of quiz
-# questions (the section "Measuring the weights" of its README): there, a constant for each
+# questions (the page "Measuring the Weights" of its documentation): there, a constant for each
 # pair raised the quality of the ranking a little, and reliably, over the words alone.
 WEIGHT_PAIR = 1.0
 WEIGHT_PARTICLE = 0.05

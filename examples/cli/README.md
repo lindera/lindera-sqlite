@@ -1,6 +1,6 @@
 # Search with a downloaded dictionary
 
-This example tokenizes text and searches it with FTS5 in the SQLite CLI, with IPADIC downloaded from the [Lindera releases](https://github.com/lindera/lindera/releases). It needs the SQLite CLI, `sqlite3`, with FTS5 and the loading of extensions, and an extension built with `make build`, as the [README of the repository](../../README.md#build-extension) says. The SQLite CLI of macOS, `/usr/bin/sqlite3`, does not load extensions: [Then start SQLite](../../README.md#then-start-sqlite) says which one to use there. It was run with the SQLite CLI 3.46.1 of Ubuntu, and with 3.54.0 of Homebrew on macOS.
+This example tokenizes text and searches it with FTS5 in the SQLite CLI, with IPADIC downloaded from the [Lindera releases](https://github.com/lindera/lindera/releases). It needs the SQLite CLI, `sqlite3`, with FTS5 and the loading of extensions, and an extension built with `make build`, as [Build](https://lindera.github.io/lindera-sqlite/development/build.html) says. The SQLite CLI of macOS, `/usr/bin/sqlite3`, does not load extensions: [Check SQLite](https://lindera.github.io/lindera-sqlite/guide/installation.html#check-sqlite) says which one to use there. It was run with the SQLite CLI 3.46.1 of Ubuntu, and with 3.54.0 of Homebrew on macOS.
 
 | File | Contents |
 | --- | --- |

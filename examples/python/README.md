@@ -1,6 +1,6 @@
 # Compare with vector search
 
-[`examples/python/compare.py`](compare.py) searches the documents and the queries of [Search with dependency pairs](../rust/README.md) by vector search too, on SQLite, and puts the ways side by side. Its 20 documents are handmade to show how the ways work, not how well, which [Measuring the weights](../../README.md#measuring-the-weights) measures for the words and the pairs. CI does not run it.
+[`examples/python/compare.py`](compare.py) searches the documents and the queries of [Search with dependency pairs](../rust/README.md) by vector search too, on SQLite, and puts the ways side by side. Its 20 documents are handmade to show how the ways work, not how well, which [Measuring the Weights](https://lindera.github.io/lindera-sqlite/guide/measuring_weights.html) measures for the words and the pairs. CI does not run it.
 
 For each query, and for each of the embedding models [intfloat/multilingual-e5-base](https://huggingface.co/intfloat/multilingual-e5-base) and [cl-nagoya/ruri-v3-310m](https://huggingface.co/cl-nagoya/ruri-v3-310m), it ranks the documents by:
 

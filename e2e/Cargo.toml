@@ -21,7 +21,8 @@ lindera-sqlite = { path = "..", default-features = false, features = [
 lindera = { version = "7.4.3", optional = true }
 
 # The documents and the queries of the examples, which the test dependency_pair_indexes searches
-# with the statements of the README. It takes no feature of the examples, so no Lindera.
+# with the statements of the page docs/src/guide/dependency_pairs.md. It takes no feature of the
+# examples, so no Lindera.
 [dev-dependencies]
 lindera-sqlite-examples = { path = "../examples/rust" }
 

@@ -1,7 +1,7 @@
 # The dependency pairs of a text, of the form `word`, with IPADIC: `頭痛>治す` for 頭痛を治す. A
 # table of FTS5 names this file with the argument `config` of `tokenize`, next to a table of the
-# words of the same text (see "Index dependency pairs" in README.md). The extension has to be
-# built with the features `embed-ipadic` and `embed-dependency-ipadic`.
+# words of the same text (see "Index the pairs" in docs/src/guide/dependency_pairs.md). The
+# extension has to be built with the features `embed-ipadic` and `embed-dependency-ipadic`.
 segmenter:
   mode: "normal"
   dictionary: "embedded://ipadic"

@@ -1,0 +1,14 @@
+[book]
+authors = ["Lindera Project"]
+language = "en"
+src = "src"
+title = "lindera-sqlite Documentation"
+description = "A tokenizer of SQLite FTS5 that tokenizes text with Lindera"
+
+[build]
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/lindera/lindera-sqlite"
+edit-url-template = "https://github.com/lindera/lindera-sqlite/edit/main/docs/{path}"
+site-url = "/lindera-sqlite/"

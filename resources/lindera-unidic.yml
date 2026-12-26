@@ -1,9 +1,7 @@
 segmenter:
   mode: "normal"
   dictionary: "embedded://unidic"
-  # user_dictionary:
-  #   path: "./resources/unidic_simple.csv"
-  #   kind: "unidic"
+  # user_dictionary: "./resources/unidic_simple.csv"
   keep_whitespace: false
 
 character_filters:

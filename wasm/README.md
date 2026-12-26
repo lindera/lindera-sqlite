@@ -16,4 +16,4 @@ const files = await loadLindera(sqlite3);
 
 The package has no dictionary. Take one of the same version from the [release of Lindera](https://github.com/lindera/lindera/releases), and give its files to the extension with `files.write(path, content)`.
 
-[SQLite WASM](https://github.com/lindera/lindera-sqlite#sqlite-wasm) in the README of lindera-sqlite has the rest: the dictionary and its configuration file, the bundlers, the versions of SQLite WASM that it is tested with, the limits, and an example.
+[SQLite WASM](https://lindera.github.io/lindera-sqlite/guide/wasm.html) in the documentation of lindera-sqlite has the rest: the dictionary and its configuration file, the bundlers, the versions of SQLite WASM that it is tested with, the limits, and an example.

@@ -107,7 +107,7 @@ jobs:
         run: make e2e-release
 
   # The tests of the embedded dictionaries, and of the dependency filter with its embedded model,
-  # are behind the features they need, and so are the examples of README.md and of
+  # are behind the features they need, and so are the examples of the documentation and of
   # examples/rust/README.md whose output they compare. What they check does not depend on the
   # platform, and the job above checks the extension itself on every platform, so one platform is
   # enough.

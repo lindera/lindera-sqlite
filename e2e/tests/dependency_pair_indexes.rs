@@ -1,7 +1,8 @@
-//! The indexes of dependency pairs of the section "Index dependency pairs" of `README.md`: runs
-//! its statements and its query, as they are written there, on the documents and the queries of
-//! the examples (`examples/documents.tsv` and `examples/queries.tsv`), and compares the output with
-//! the one the section shows.
+//! The indexes of dependency pairs of the section "Index the pairs" of the page of the
+//! documentation `docs/src/guide/dependency_pairs.md`: runs its statements and its query, as they
+//! are written there, on the documents and the queries of the examples (`examples/documents.tsv`
+//! and `examples/queries.tsv`), and compares the output with the one the section shows. The
+//! Japanese page, `docs/ja/src/guide/dependency_pairs.md`, has to have the same blocks.
 //!
 //! The extension in `LINDERA_SQLITE_LIB_DIR` has to embed IPADIC and the model of the dependency
 //! filter for it (the features `embed-ipadic` and `embed-dependency-ipadic`), which the feature
@@ -15,7 +16,11 @@ use lindera_sqlite_e2e::open_with_extension;
 use lindera_sqlite_examples::{documents, queries, quoted};
 use rusqlite::{Connection, params};
 
-/// The markers of the blocks of the section in `README.md`.
+/// The page of the section, and the Japanese one, from the root of the repository.
+const PAGE: &str = "docs/src/guide/dependency_pairs.md";
+const JAPANESE_PAGE: &str = "docs/ja/src/guide/dependency_pairs.md";
+
+/// The markers of the blocks of the section in the pages.
 const STATEMENTS: (&str, &str) = (
     "<!-- the statements of dependency_pair_indexes -->",
     "<!-- end of the statements of dependency_pair_indexes -->",
@@ -30,24 +35,24 @@ const OUTPUT: (&str, &str) = (
 );
 
 /// Makes the root of the repository the working directory, where the statements find the
-/// configurations, and returns `README.md`.
-fn readme() -> String {
+/// configurations, and returns the page `path`.
+fn page(path: &str) -> String {
     std::env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join(".."))
         .expect("the root of the repository should be a directory");
-    std::fs::read_to_string("README.md").expect("README.md should read")
+    std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path} should read: {e}"))
 }
 
-/// The lines of the code block between two markers of `README.md`, without its fences.
-fn block(readme: &str, (start, end): (&str, &str)) -> String {
-    let lines: Vec<&str> = readme.lines().collect();
+/// The lines of the code block between two markers of a page, without its fences.
+fn block(page: &str, (start, end): (&str, &str)) -> String {
+    let lines: Vec<&str> = page.lines().collect();
     let first = lines
         .iter()
         .position(|line| *line == start)
-        .unwrap_or_else(|| panic!("README.md should have {start}"));
+        .unwrap_or_else(|| panic!("the page should have {start}"));
     let last = lines
         .iter()
         .position(|line| *line == end)
-        .unwrap_or_else(|| panic!("README.md should have {end}"));
+        .unwrap_or_else(|| panic!("the page should have {end}"));
     let fences: Vec<usize> = (first..last)
         .filter(|&index| lines[index].starts_with("```"))
         .collect();
@@ -56,11 +61,11 @@ fn block(readme: &str, (start, end): (&str, &str)) -> String {
 }
 
 /// A database with the tables of the statements and the documents of the example.
-fn database(readme: &str) -> Connection {
+fn database(page: &str) -> Connection {
     let connection = open_with_extension();
     connection
-        .execute_batch(&block(readme, STATEMENTS))
-        .expect("the statements of README.md should run");
+        .execute_batch(&block(page, STATEMENTS))
+        .expect("the statements of the page should run");
     for (name, text) in documents() {
         connection
             .execute(
@@ -94,7 +99,7 @@ fn terms(connection: &Connection, table: &str, name: &str) -> Vec<String> {
 
 #[test]
 fn it_indexes_each_pair_as_one_term() {
-    let connection = database(&readme());
+    let connection = database(&page(PAGE));
     assert_eq!(
         terms(&connection, "docs_pairs", "C1"),
         ["頭痛>治す", "治す>薬", "薬>買う"]
@@ -106,12 +111,12 @@ fn it_indexes_each_pair_as_one_term() {
 }
 
 #[test]
-fn it_finds_the_documents_as_readme_shows() {
-    let readme = readme();
-    let connection = database(&readme);
+fn it_finds_the_documents_as_the_page_shows() {
+    let page = page(PAGE);
+    let connection = database(&page);
     let mut statement = connection
-        .prepare(&block(&readme, QUERY))
-        .expect("the query of README.md should prepare");
+        .prepare(&block(&page, QUERY))
+        .expect("the query of the page should prepare");
     let mut output = Vec::new();
     for (name, text, _) in queries() {
         output.push(format!("{name} {text}"));
@@ -135,12 +140,26 @@ fn it_finds_the_documents_as_readme_shows() {
             ));
         }
     }
-    assert_eq!(output.join("\n"), block(&readme, OUTPUT));
+    assert_eq!(output.join("\n"), block(&page, OUTPUT));
+}
+
+#[test]
+fn it_has_the_same_blocks_in_both_languages() {
+    let english = page(PAGE);
+    let japanese = page(JAPANESE_PAGE);
+    for markers in [STATEMENTS, QUERY, OUTPUT] {
+        assert_eq!(
+            block(&japanese, markers),
+            block(&english, markers),
+            "{JAPANESE_PAGE} should have the block of {PAGE} after {}",
+            markers.0
+        );
+    }
 }
 
 #[test]
 fn it_keeps_the_indexes_in_step_with_the_table_of_the_text() {
-    let connection = database(&readme());
+    let connection = database(&page(PAGE));
     let found = |table: &str| -> Vec<String> {
         let mut statement = connection
             .prepare(&format!(
@@ -178,7 +197,7 @@ fn it_keeps_the_indexes_in_step_with_the_table_of_the_text() {
 
 #[test]
 fn it_refuses_a_wrong_argument_of_tokenize() {
-    readme();
+    page(PAGE);
     let connection = open_with_extension();
     for arguments in [
         "bogus",

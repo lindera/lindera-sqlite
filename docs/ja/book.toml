@@ -1,0 +1,18 @@
+[book]
+authors = ["Lindera Project"]
+language = "ja"
+src = "src"
+title = "lindera-sqlite ドキュメント"
+description = "Lindera でテキストを分かち書きする SQLite FTS5 のトークナイザー"
+
+[build]
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/lindera/lindera-sqlite"
+edit-url-template = "https://github.com/lindera/lindera-sqlite/edit/main/docs/ja/{path}"
+site-url = "/lindera-sqlite/ja/"
+
+# The search of mdBook indexes no Japanese words.
+[output.html.search]
+enable = false
