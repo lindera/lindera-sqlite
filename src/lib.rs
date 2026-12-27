@@ -729,6 +729,51 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "embed-ipadic")]
+    #[test]
+    fn it_converts_numbers_in_kanji_and_leaves_the_counter_with_the_ipadic_config() {
+        let mut tokenizer = fts5_tokenizer_from("lindera.yml");
+
+        // A number in kanji becomes the same token as in Arabic numerals, and its counter,
+        // 名詞,接尾,助数詞, is a token of its own, so that 35本 and 三十五本 find each other.
+        let cases: [(&str, &[&str]); 9] = [
+            ("三本", &["3", "本"]),
+            ("3本", &["3", "本"]),
+            ("三十五本", &["35", "本"]),
+            ("35本", &["35", "本"]),
+            ("二千二十六年", &["2026", "年"]),
+            ("一万円", &["10000", "円"]),
+            ("百二十三", &["123"]),
+            // IPADIC has 一つ and 十二月 as words of their own, which are not 名詞,数.
+            ("一つ", &["一つ"]),
+            ("十二月", &["十二月"]),
+        ];
+        // Collects every case that fails, so that the message shows all of them.
+        let wrong: Vec<(&str, Vec<String>)> = cases
+            .iter()
+            .filter_map(|(input, expected)| {
+                let got = surfaces(&mut tokenizer, input);
+                (got != *expected).then_some((*input, got))
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:?}");
+    }
+
+    #[cfg(feature = "embed-ipadic")]
+    #[test]
+    fn it_keeps_the_known_limits_of_the_numbers_with_the_ipadic_config() {
+        let mut tokenizer = fts5_tokenizer_from("lindera.yml");
+
+        // Two numbers side by side are read as one: 二三日, a few days, becomes 23 days.
+        assert_eq!(surfaces(&mut tokenizer, "二三日"), ["23", "日"]);
+        // 万 without a number before it is ten thousand.
+        assert_eq!(surfaces(&mut tokenizer, "万円"), ["10000", "円"]);
+        // 十分 alone is 十 and the counter 分, ten minutes, while the 十分 of 十分な説明 is a word
+        // of IPADIC that is not 名詞,数: the query 十分 does not find 十分な説明.
+        assert_eq!(surfaces(&mut tokenizer, "十分"), ["10", "分"]);
+        assert_eq!(surfaces(&mut tokenizer, "十分な説明"), ["十分", "説明"]);
+    }
+
     #[cfg(feature = "embed-unidic")]
     #[test]
     fn it_removes_particles_auxiliary_verbs_and_punctuation_with_the_unidic_config() {

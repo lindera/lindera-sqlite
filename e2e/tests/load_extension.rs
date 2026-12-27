@@ -57,6 +57,42 @@ fn it_indexes_and_finds_japanese_text() {
     assert_eq!(found, [1]);
 }
 
+/// The configuration converts a number in kanji to Arabic numerals, and leaves its counter a token
+/// of its own: 三十五本 and 35本 find each other, the phrase too, and 35 alone finds both.
+#[test]
+fn it_finds_a_number_in_kanji_with_the_same_number_in_arabic_numerals() {
+    let connection = open_with_extension();
+    connection
+        .execute_batch(
+            "CREATE VIRTUAL TABLE counts USING fts5(content, tokenize='lindera_tokenizer');
+             INSERT INTO counts(rowid, content) VALUES
+               (1, '鉛筆を三十五本買った。'),
+               (2, '鉛筆を35本買った。'),
+               (3, '十分な説明があった。');",
+        )
+        .expect("FTS5 should index the text with the tokenizer");
+
+    let find = |query: &str| -> Vec<i64> {
+        connection
+            .prepare("SELECT rowid FROM counts WHERE counts MATCH ?1 ORDER BY rowid")
+            .expect("MATCH should be queried")
+            .query_map([query], |row| row.get(0))
+            .expect("MATCH should return rows")
+            .collect::<Result<_, _>>()
+            .expect("the row IDs should be integers")
+    };
+    let wrong: Vec<(&str, Vec<i64>)> = ["35本", "三十五本", "\"35本\"", "35"]
+        .into_iter()
+        .map(|query| (query, find(query)))
+        .filter(|(_, found)| found != &[1, 2])
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+
+    // A known limit: the query 十分 is 十 and the counter 分, which become 10 and 分, while the
+    // 十分 of 十分な説明 is a word that is not a number.
+    assert_eq!(find("十分"), Vec::<i64>::new());
+}
+
 /// The dependency filter is in every build, through the default feature `dependency`, and reads its
 /// model from the file that the configuration names.
 #[test]

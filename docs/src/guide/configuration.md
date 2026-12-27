@@ -120,6 +120,27 @@ The filters run in the order of the file. The [list of the filters](https://lind
 
 These files name dictionaries that are [embedded in the extension](embedded_dictionaries.md), such as `embedded://ipadic`: with a downloaded one, copy the file, and change its line `dictionary:` to the directory.
 
+### Convert numbers
+
+`resources/lindera.yml` converts a number in kanji to Arabic numerals with the filter `japanese_number`, so that a query in either form finds the other. It leaves the counter of a number, such as 本 or 年, a token of its own:
+
+| Text | Tokens |
+| --- | --- |
+| 三十五本 | 35 本 |
+| 35本 | 35 本 |
+| 二千二十六年 | 2026 年 |
+| 百二十三 | 123 |
+
+The query 35本 finds 三十五本, and so does the phrase `"35本"`; 35 alone finds both. `japanese_number` converts a token only when all of its characters are numbers, so the filter `japanese_compound_word` before it joins the numbers alone, without their counters. Up to 7.4.3, the configuration joined the counters too, and a number with a counter, such as 三十五本, stayed as it was.
+
+The conversion has limits:
+
+- Two numbers side by side are read as one: 二三日, a few days, becomes 23 and 日.
+- 万 with no number before it is ten thousand: 万円 becomes 10000 and 円.
+- The query 十分 is 十 and the counter 分, ten minutes, which become 10 and 分, and it does not find 十分な説明, whose 十分 is a word that is not a number.
+- The counter is a token of its own: the query 本, a book, also finds 3本.
+- Some words of IPADIC with a number in kanji, such as the months 三月 and 十二月, and 一つ, are words of their own, not numbers, and stay as they are: the query 3月, which is 3 and 月, does not find 三月.
+
 ### Add words of your own
 
 `user_dictionary` names a CSV file with words that the dictionary does not have, one word to a line, with its part of speech and its reading:
