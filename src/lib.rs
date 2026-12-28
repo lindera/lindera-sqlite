@@ -509,7 +509,7 @@ mod tests {
         assert_eq!(
             emit(&mut tokenizer, input),
             [
-                ("Lindera", 0, 21),
+                ("lindera", 0, 21),
                 ("形態素", 24, 33),
                 ("解析", 33, 39),
                 ("エンジン", 39, 54),
@@ -722,10 +722,10 @@ mod tests {
             ["ホテル", "高い", "朝食", "安い"]
         );
         // β, a Greek letter, is 記号,アルファベット and stays; Ｃ is C after the NFKC
-        // normalization, an unknown word.
+        // normalization, an unknown word, and c after the filter `lowercase`.
         assert_eq!(
             surfaces(&mut tokenizer, "ビタミンＣとβカロテンを摂る。"),
-            ["ビタミン", "C", "β", "カロテン", "摂る"]
+            ["ビタミン", "c", "β", "カロテン", "摂る"]
         );
     }
 
@@ -772,6 +772,59 @@ mod tests {
         // of IPADIC that is not 名詞,数: the query 十分 does not find 十分な説明.
         assert_eq!(surfaces(&mut tokenizer, "十分"), ["10", "分"]);
         assert_eq!(surfaces(&mut tokenizer, "十分な説明"), ["十分", "説明"]);
+    }
+
+    #[cfg(feature = "embed-ipadic")]
+    #[test]
+    fn it_lowers_the_case_and_drops_the_symbols_with_the_ipadic_config() {
+        let mut tokenizer = fts5_tokenizer_from("lindera.yml");
+
+        let cases: [(&str, &[&str]); 13] = [
+            ("Linderaを使う", &["lindera", "使う"]),
+            ("ＬＩＮＤＥＲＡを使う", &["lindera", "使う"]),
+            // IPADIC gives an ASCII symbol the part of speech 名詞,サ変接続, which holds words such
+            // as 検索 too. The NFKC normalization makes ASCII ones of the full-width ， and ？.
+            ("東京,大阪", &["東京", "大阪"]),
+            ("東京，大阪", &["東京", "大阪"]),
+            ("検索？", &["検索"]),
+            // Symbols in a row are one token: !? and ++.
+            ("本当！？", &["本当"]),
+            ("C++を学ぶ", &["c", "学ぶ"]),
+            // The symbols still keep the numbers beside them apart.
+            ("3.5本", &["3", "5", "本"]),
+            ("1,200円", &["1", "200", "円"]),
+            // IPADIC makes one token of an ASCII symbol and the 。, 、 or 」 beside it, and of the
+            // ...... that …… is after the NFKC normalization and the 。 after it.
+            ("面白い（笑）。", &["面白い", "笑"]),
+            ("そうか……。", &["そう"]),
+            // A known limit: IPADIC has Tシャツ, and not tシャツ, and the filter `lowercase` runs
+            // after the text is split.
+            ("Tシャツ", &["tシャツ"]),
+            ("tシャツ", &["t", "シャツ"]),
+        ];
+        let mut wrong: Vec<(String, Vec<String>)> = cases
+            .iter()
+            .filter_map(|(input, expected)| {
+                let got = surfaces(&mut tokenizer, input);
+                (got != *expected).then_some((input.to_string(), got))
+            })
+            .collect();
+        // Every ASCII symbol, and every other symbol that the stop tags remove when it is alone and
+        // that IPADIC makes one token of with an ASCII one, so that none is missing from `mapping`.
+        let others = "£‐―‖‘’“”′※←↑→↓−■□▲△▼▽◆◇○◎●★☆、。〃〈〉《》「」『』【】〒〓〔〕〜";
+        let inputs = ('!'..='~')
+            .filter(char::is_ascii_punctuation)
+            .map(|symbol| format!("東京{symbol}大阪"))
+            .chain(
+                others
+                    .chars()
+                    .flat_map(|other| [format!("東京!{other}大阪"), format!("東京{other}!大阪")]),
+            );
+        wrong.extend(inputs.filter_map(|input| {
+            let got = surfaces(&mut tokenizer, &input);
+            (got != ["東京", "大阪"]).then_some((input, got))
+        }));
+        assert!(wrong.is_empty(), "{wrong:?}");
     }
 
     #[cfg(feature = "embed-unidic")]

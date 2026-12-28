@@ -22,11 +22,11 @@ The program also measures the statement of [Index the pairs](dependency_pairs.md
 
 | Way | Weights | nDCG@10 on dev | nDCG@10 on test | MRR@10 on test | p against the words alone |
 | --- | --- | --- | --- | --- | --- |
-| Words alone, `query any` | - | 0.6020 | 0.2794 | 0.4580 | - |
-| Words + weights × BM25 of the pairs, `query any` | pairs 0, with a particle 0 | 0.6020 | 0.2794 | 0.4580 | 1.0000 |
-| Words + weights × BM25 of the pairs, `query any`, the former weights of the section | pairs 1, with a particle 2 | - | 0.2808 | 0.4429 | 0.7915 |
+| Words alone, `query any` | - | 0.6044 | 0.2776 | 0.4604 | - |
+| Words + weights × BM25 of the pairs, `query any` | pairs 0, with a particle 0 | 0.6044 | 0.2776 | 0.4604 | 1.0000 |
+| Words + weights × BM25 of the pairs, `query any`, the former weights of the section | pairs 1, with a particle 2 | - | 0.2810 | 0.4434 | 0.5202 |
 
-The statement ranks the candidates of JQaRA poorly, and the pairs do not help it: the weights best on dev are 0 for both, and those of the section, 1 and 2, raise nDCG@10 on test by 0.0014 alone, which the test does not tell from chance. With `query any`, the IDF of the words is that of the candidates with any word of the question, and nearly every candidate of a question has one: of the candidates that the words of the section find, 99.7% on dev and 99.9% on test score below 0.001 by the words. Its words alone give 0.2794, where the OR of the bunsetsu of the example gives 0.4442. The section keeps its weights, which order the documents of the example, whose groups are on different subjects; to rank documents on one subject, the example does better.
+The statement ranks the candidates of JQaRA poorly, and the pairs do not help it: the weights best on dev are 0 for both, and those of the section, 1 and 2, raise nDCG@10 on test by 0.0034 alone, which the test does not tell from chance. With `query any`, the IDF of the words is that of the candidates with any word of the question, and nearly every candidate of a question has one: of the candidates that the words of the section find, 99.6% on dev and 99.9% on test score below 0.001 by the words. Its words alone give 0.2776, where the OR of the bunsetsu of the example gives 0.4442. The section keeps its weights, which order the documents of the example, whose groups are on different subjects; to rank documents on one subject, the example does better.
 
 Run it from the root of the repository with the two files of JQaRA, and the extension built with IPADIC and its model of dependencies, which the tables of the pairs of the section need. It takes about a minute on a machine with 32 cores, once built:
 
