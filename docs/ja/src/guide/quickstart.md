@@ -96,4 +96,4 @@ IPADIC では「関西国際空港」が 1 つの単語なので、1 つ目の�
 
 - [設定](configuration.md): ほかの辞書、フィルター、独自の単語
 - [FTS5 での全文検索](fts5.md): クエリ、順位付け、トークナイザーの引数
-- [`examples/cli`](https://github.com/lindera/lindera-sqlite/tree/main/examples/cli) には、同じ手順を、ソースからビルドした拡張で実行するファイルがあります
+- [`examples/cli`](https://github.com/lindera/lindera-sqlite/tree/main/examples/cli) には、同じような検索を、ソースからビルドした拡張で実行するファイルがあります。数を変換し、大文字と小文字を区別しないフィルターを使います

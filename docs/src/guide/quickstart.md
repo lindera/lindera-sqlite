@@ -96,4 +96,4 @@ IPADIC has 関西国際空港 as one word, and the first document does not have 
 
 - [Configuration](configuration.md): other dictionaries, filters, and words of your own
 - [Full-Text Search with FTS5](fts5.md): the queries, the ranking, and the arguments of the tokenizer
-- [`examples/cli`](https://github.com/lindera/lindera-sqlite/tree/main/examples/cli) has the same steps as a file to run, with an extension built from the source
+- [`examples/cli`](https://github.com/lindera/lindera-sqlite/tree/main/examples/cli) has such a search as a file to run, with an extension built from the source, and with filters that convert numbers and ignore the case

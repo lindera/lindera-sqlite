@@ -1,3 +1,7 @@
+# The configuration for Japanese, with IPADIC inside the build. This file and tokens.tsv,
+# documents.tsv and queries.tsv, which have the tokens and the search results that it gives, are the
+# same in lindera-duckdb, lindera-sqlite and lindera-tantivy, so that the three can be compared.
+# Change them in all three.
 segmenter:
   mode: "normal"
   dictionary: "embedded://ipadic"
@@ -18,11 +22,10 @@ character_filters:
         リンデラ: Lindera
 
 token_filters:
-  # `japanese_number` converts a token only when all of its characters are numbers, so the numbers
-  # alone are joined before it, and a counter, 名詞,接尾,助数詞, stays a token of its own: 三十五本
-  # and 35本 both become 35 and 本, which FTS5 puts at positions one after the other, so that a
-  # phrase matches too. With the counter joined, neither would be converted; with the two filters
-  # the other way round, the characters would be converted one by one, and 三十五本 would be 3105本.
+  # `japanese_number` converts a token only when all of it is a number, so the characters of a
+  # number are joined before it, without the counter: 三十五本 and 35本 both become 35 and 本. With
+  # the counter joined too, 三十五本 would stay as it is; with the two filters the other way round,
+  # its characters would be converted one by one.
   - kind: "japanese_compound_word"
     args:
       tags:
@@ -68,16 +71,16 @@ token_filters:
   - kind: "remove_diacritical_mark"
     args:
       japanese: false
-  # Linderaを使う is found by lindera and by LINDERA.
+  # lindera and LINDERA find Linderaを使う.
   - kind: "lowercase"
     args: {}
-  # The ASCII symbols, which the NFKC normalization also makes of the full-width ones, are unknown
-  # words tagged 名詞,サ変接続, as words such as 検索 are, so a stop tag cannot remove them alone.
-  # `mapping` empties their tokens, those of several in a row such as !? too, and `length` removes
-  # the empty ones. The symbols after the ASCII ones are those that the stop tags remove when they
-  # are alone, but that are one unknown word with an ASCII symbol beside them, as the 。 of
-  # （笑）。 is with the ） before it. Both filters come after `japanese_compound_word`, for which a
-  # symbol keeps two numbers apart: 3.5本 is 3, 5 and 本.
+  # IPADIC tags the ASCII symbols, and so the full-width ones that NFKC makes ASCII ones of, as
+  # 名詞,サ変接続, the part of speech of words such as 検索, so no stop tag drops them alone.
+  # `mapping` empties their tokens, those of several in a row such as !? too, and `length` drops the
+  # empty ones. The symbols after the ASCII ones are those that the stop tags drop when they are
+  # alone, but that are one token with an ASCII symbol beside them, such as the 。 of （笑）。. Both
+  # come after `japanese_compound_word`, for which a symbol keeps two numbers apart: 3.5本 is 3, 5
+  # and 本.
   - kind: "mapping"
     args:
       mapping: {
