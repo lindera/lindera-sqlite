@@ -16,6 +16,8 @@ Release 7.2.0 changed which tokens two configurations remove: `resources/lindera
 
 The release after 7.4.3 changes the tokens of numbers of `resources/lindera.yml`: a number in kanji becomes Arabic numerals, and its counter a token of its own, so that 三十五本 and 35本 both give 35 and 本 ([Convert numbers](configuration.md#convert-numbers)). A query with a number misses the text indexed with the earlier configuration: rebuild such a table.
 
+The same release lowers the case of the letters with `resources/lindera.yml`, and removes the symbols that the earlier configuration kept, such as `,` and `?` ([Ignore case and symbols](configuration.md#ignore-case-and-symbols)). In text indexed with the earlier configuration, a query no longer finds a word with an uppercase letter, nor a phrase over a symbol: rebuild such a table. One rebuild does for both changes.
+
 ## Move from an archive with a dictionary
 
 The archives of the releases up to 7.4.2 have the dictionary inside the extension, and a `lindera.yml` that names it with `embedded://`. The extension of a later release embeds no dictionary. To move from one of those archives:

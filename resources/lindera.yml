@@ -68,3 +68,29 @@ token_filters:
   - kind: "remove_diacritical_mark"
     args:
       japanese: false
+  # Linderaを使う is found by lindera and by LINDERA.
+  - kind: "lowercase"
+    args: {}
+  # The ASCII symbols, which the NFKC normalization also makes of the full-width ones, are unknown
+  # words tagged 名詞,サ変接続, as words such as 検索 are, so a stop tag cannot remove them alone.
+  # `mapping` empties their tokens, those of several in a row such as !? too, and `length` removes
+  # the empty ones. The symbols after the ASCII ones are those that the stop tags remove when they
+  # are alone, but that are one unknown word with an ASCII symbol beside them, as the 。 of
+  # （笑）。 is with the ） before it. Both filters come after `japanese_compound_word`, for which a
+  # symbol keeps two numbers apart: 3.5本 is 3, 5 and 本.
+  - kind: "mapping"
+    args:
+      mapping: {
+        "!": "", "\"": "", "#": "", "$": "", "%": "", "&": "", "'": "", "(": "",
+        ")": "", "*": "", "+": "", ",": "", "-": "", ".": "", "/": "", ":": "",
+        ";": "", "<": "", "=": "", ">": "", "?": "", "@": "", "[": "", "\\": "",
+        "]": "", "^": "", "_": "", "`": "", "{": "", "|": "", "}": "", "~": "",
+        "£": "", "‐": "", "―": "", "‖": "", "‘": "", "’": "", "“": "", "”": "",
+        "′": "", "※": "", "←": "", "↑": "", "→": "", "↓": "", "−": "", "■": "",
+        "□": "", "▲": "", "△": "", "▼": "", "▽": "", "◆": "", "◇": "", "○": "",
+        "◎": "", "●": "", "★": "", "☆": "", "、": "", "。": "", "〃": "", "〈": "",
+        "〉": "", "《": "", "》": "", "「": "", "」": "", "『": "", "』": "", "【": "",
+        "】": "", "〒": "", "〓": "", "〔": "", "〕": "", "〜": ""}
+  - kind: "length"
+    args:
+      min: 1

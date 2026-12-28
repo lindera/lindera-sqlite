@@ -141,6 +141,27 @@ The conversion has limits:
 - The counter is a token of its own: the query 本, a book, also finds 3本.
 - Some words of IPADIC with a number in kanji, such as the months 三月 and 十二月, and 一つ, are words of their own, not numbers, and stay as they are: the query 3月, which is 3 and 月, does not find 三月.
 
+### Ignore case and symbols
+
+`resources/lindera.yml` lowers the case of the letters with the filter `lowercase`, and removes the ASCII symbols, and the punctuation beside them, with the filters `mapping` and `length`, so that `lindera` finds Lindera, and a document is not found by a comma alone:
+
+| Text | Tokens |
+| --- | --- |
+| Linderaを使う | lindera 使う |
+| 東京，大阪 | 東京 大阪 |
+| 本当！？ | 本当 |
+| 面白い（笑）。 | 面白い 笑 |
+| 3.5本 | 3 5 本 |
+
+The queries `lindera` and `LINDERA` find Linderaを使う. With `query any`, the query `"東京,大阪"` does not find a document that has only the comma of it. IPADIC gives the ASCII symbols, and so the full-width ones that `unicode_normalize` turns into them, such as ， and ？, the part of speech of words such as 検索, so `japanese_stop_tags` cannot remove them alone: `mapping` empties their tokens, and `length` removes the empty ones. Up to 7.4.3, the configuration kept the case and these symbols.
+
+This has limits too:
+
+- Names that differ only in their symbols become the same: C++ and C# both become c, even as words of a [user dictionary](#add-words-of-your-own). To tell them apart, take `+` and `#` out of `mapping`.
+- The filter `lowercase` runs after the text is split, so a word that IPADIC has with an uppercase letter is split otherwise in lowercase: Tシャツ is one token, and tシャツ is t and シャツ, so neither finds the other.
+- The other symbols that IPADIC does not have, such as € and ♪, stay tokens.
+- A query of a symbol that is removed has no token. `東京 "&" 大阪` finds the documents with 東京 and 大阪, but `東京 AND "&" AND 大阪` finds nothing, as with any word that the configuration removes: leave such words out of an `AND`.
+
 ### Add words of your own
 
 `user_dictionary` names a CSV file with words that the dictionary does not have, one word to a line, with its part of speech and its reading:
