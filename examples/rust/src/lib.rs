@@ -28,7 +28,7 @@ const QUERIES: &str = include_str!("../../queries.tsv");
 /// # Panics
 ///
 /// Panics on a row that does not have `N` fields.
-fn rows<const N: usize>(tsv: &'static str) -> Vec<[&'static str; N]> {
+pub fn rows<const N: usize>(tsv: &'static str) -> Vec<[&'static str; N]> {
     tsv.lines()
         .skip(1)
         .filter(|line| !line.is_empty())

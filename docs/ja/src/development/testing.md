@@ -19,11 +19,32 @@
 
 | `e2e/tests` のテスト | 確かめること |
 | --- | --- |
-| `load_extension.rs` | `make dictionary` の設定で、拡張が読み込まれ、その表が索引に入れて検索できる |
+| `load_extension.rs` | `make dictionary` の設定で、拡張が読み込まれ、その表が索引に入れて検索できる。[共通のファイル](#lindera-duckdb-と-lindera-tantivy-との共通のファイル)のクエリで、期待どおりの文書が見つかる |
 | `missing_configuration.rs` | 設定のない表が `error in tokenizer constructor` で失敗する |
 | `in_process.rs` | `register_tokenizer`。feature `in-process` を付ける |
 | `in_process_auto_extension.rs` | `register_auto_extension`。feature `in-process` を付ける |
 | `dependency_pair_indexes.rs` | [ペアの索引](../guide/dependency_pairs.md#ペアの索引)の文、クエリ、出力。feature `dependency-pair-indexes` を付ける |
+
+## lindera-duckdb と lindera-tantivy との共通のファイル
+
+lindera-sqlite、[lindera-duckdb](https://github.com/lindera/lindera-duckdb)、[lindera-tantivy](https://github.com/lindera/lindera-tantivy) は、IPADIC 用の同じ設定を持ち、同じ文、文書、クエリでテストします。結果が違えば、エンジンの違いか不具合です。
+
+| ファイル | 内容 |
+| --- | --- |
+| `resources/lindera.yml` | 設定 |
+| `resources/shared/tokens.tsv` | 文と、そのトークン |
+| `resources/shared/documents.tsv` | 検索する文書 |
+| `resources/shared/queries.tsv` | クエリと、そのすべての語を含む文書 |
+
+`resources/lindera.yml` の単体テストは `tokens.tsv` を読み、`load_extension.rs` は文書とクエリを読みます。`query any` を付けた検索のように FTS5 だけにあるものは、`load_extension.rs` の別のテストで確かめます。`examples/cli/lindera.yml` は、辞書をディレクトリで指定し、同じフィルターを持ちます。フィルターを変えるときは、両方のファイルを変えます。片方だけを変えると、`load_extension.rs` のテストが失敗します。
+
+これらのファイルは、1 バイトも違わないように、3 つのリポジトリで一緒に変えます。次のコマンドは lindera-duckdb のファイルと比べ、同じなら何も表示しません。
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lindera/lindera-duckdb/main/resources/shared/tokens.tsv | cmp - resources/shared/tokens.tsv
+```
+
+`examples/documents.tsv` と `examples/queries.tsv` は、係り受けのペアの例が使う別のファイルです。
 
 ## ドキュメントの出力
 

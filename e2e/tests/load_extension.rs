@@ -12,6 +12,8 @@
 //! of the dependency filter in files, so that the extension needs neither inside it.
 
 use lindera_sqlite_e2e::open_with_extension;
+use lindera_sqlite_examples::rows;
+use rusqlite::Connection;
 
 #[test]
 fn it_indexes_and_finds_japanese_text() {
@@ -57,83 +59,102 @@ fn it_indexes_and_finds_japanese_text() {
     assert_eq!(found, [1]);
 }
 
-/// The configuration converts a number in kanji to Arabic numerals, and leaves its counter a token
-/// of its own: 三十五本 and 35本 find each other, the phrase too, and 35 alone finds both.
-#[test]
-fn it_finds_a_number_in_kanji_with_the_same_number_in_arabic_numerals() {
-    let connection = open_with_extension();
+/// Creates the table `shared` of `lindera_tokenizer`, with the arguments `arguments` of `tokenize`
+/// after the name of the tokenizer, and adds the documents of `resources/shared/documents.tsv`,
+/// which lindera-duckdb and lindera-tantivy search too, with their numbers as the row IDs.
+fn index_the_shared_documents(connection: &Connection, arguments: &str) {
     connection
-        .execute_batch(
-            "CREATE VIRTUAL TABLE counts USING fts5(content, tokenize='lindera_tokenizer');
-             INSERT INTO counts(rowid, content) VALUES
-               (1, '鉛筆を三十五本買った。'),
-               (2, '鉛筆を35本買った。'),
-               (3, '十分な説明があった。');",
-        )
-        .expect("FTS5 should index the text with the tokenizer");
-
-    let find = |query: &str| -> Vec<i64> {
+        .execute_batch(&format!(
+            "CREATE VIRTUAL TABLE shared USING fts5(content, tokenize='lindera_tokenizer {arguments}')"
+        ))
+        .expect("FTS5 should create the table with the tokenizer");
+    for [id, text] in rows(include_str!("../../resources/shared/documents.tsv")) {
+        let id: i64 = id.parse().expect("the number of a document");
         connection
-            .prepare("SELECT rowid FROM counts WHERE counts MATCH ?1 ORDER BY rowid")
-            .expect("MATCH should be queried")
-            .query_map([query], |row| row.get(0))
-            .expect("MATCH should return rows")
-            .collect::<Result<_, _>>()
-            .expect("the row IDs should be integers")
-    };
-    let wrong: Vec<(&str, Vec<i64>)> = ["35本", "三十五本", "\"35本\"", "35"]
+            .execute(
+                "INSERT INTO shared(rowid, content) VALUES (?1, ?2)",
+                (id, text),
+            )
+            .expect("FTS5 should index the document");
+    }
+}
+
+/// Returns the numbers of the documents of the table `shared` that have all of the words of
+/// `query`, which spaces separate: each word is an FTS5 string, and FTS5 takes strings side by side
+/// as an AND.
+fn find_the_shared_documents(connection: &Connection, query: &str) -> Vec<i64> {
+    let strings: Vec<String> = query
+        .split_whitespace()
+        .map(|word| format!("\"{}\"", word.replace('"', "\"\"")))
+        .collect();
+    connection
+        .prepare("SELECT rowid FROM shared WHERE shared MATCH ?1 ORDER BY rowid")
+        .expect("MATCH should be queried")
+        .query_map([strings.join(" ")], |row| row.get(0))
+        .expect("MATCH should return rows")
+        .collect::<Result<_, _>>()
+        .expect("the row IDs should be integers")
+}
+
+/// The queries of `resources/shared/queries.tsv` find the documents of the file, those that have all
+/// of their words, as in lindera-duckdb and lindera-tantivy.
+#[test]
+fn it_finds_the_documents_of_the_shared_queries() {
+    let connection = open_with_extension();
+    index_the_shared_documents(&connection, "");
+
+    let queries = rows(include_str!("../../resources/shared/queries.tsv"));
+    assert!(!queries.is_empty(), "queries.tsv should have queries");
+    // Collects every query that fails, so that the message shows all of them.
+    let wrong: Vec<(&str, Vec<i64>, &str)> = queries
         .into_iter()
-        .map(|query| (query, find(query)))
-        .filter(|(_, found)| found != &[1, 2])
+        .filter_map(|[query, documents, note]| {
+            let expected: Vec<i64> = documents
+                .split_whitespace()
+                .map(|id| id.parse().expect("the number of a document"))
+                .collect();
+            let found = find_the_shared_documents(&connection, query);
+            (found != expected).then_some((query, found, note))
+        })
         .collect();
     assert!(wrong.is_empty(), "{wrong:?}");
-
-    // A known limit: the query 十分 is 十 and the counter 分, which become 10 and 分, while the
-    // 十分 of 十分な説明 is a word that is not a number.
-    assert_eq!(find("十分"), Vec::<i64>::new());
 }
 
 /// With `query any`, a document is found by any token of the query, so a symbol that is a token
-/// finds every document that has the symbol.
+/// finds every document that has the symbol. The shared queries do not show this: as an FTS5 string,
+/// 東京,大阪 and （笑）。 find the same documents with the symbols and without them.
 #[test]
-fn it_searches_without_case_and_without_symbols() {
+fn it_finds_no_document_by_a_symbol_alone_with_query_any() {
     let connection = open_with_extension();
-    connection
-        .execute_batch(
-            "CREATE VIRTUAL TABLE symbols USING fts5(content, tokenize='lindera_tokenizer query any');
-             INSERT INTO symbols(rowid, content) VALUES
-               (1, '東京、大阪へ行く。'),
-               (2, 'りんご,みかんを買う。'),
-               (3, 'Linderaを使う。'),
-               (4, '割合は50%。');",
-        )
-        .expect("FTS5 should index the text with the tokenizer");
+    index_the_shared_documents(&connection, "query any");
 
-    let find = |query: &str| -> Vec<i64> {
-        connection
-            .prepare("SELECT rowid FROM symbols WHERE symbols MATCH ?1 ORDER BY rowid")
-            .expect("MATCH should be queried")
-            .query_map([query], |row| row.get(0))
-            .expect("MATCH should return rows")
-            .collect::<Result<_, _>>()
-            .expect("the row IDs should be integers")
+    // Not document 8, りんご,みかんを買う。, which has the comma.
+    assert_eq!(
+        find_the_shared_documents(&connection, "東京,大阪"),
+        [2, 3, 4]
+    );
+    // Not document 10, 割合は50%。: IPADIC makes one token of ) and 。, and one of % and 。.
+    assert_eq!(find_the_shared_documents(&connection, "（笑）。"), [9]);
+}
+
+/// The configuration of `examples/cli` is `resources/lindera.yml` but for the dictionary, which it
+/// reads from a directory, and for the comments.
+#[test]
+fn it_has_the_shared_filters_in_the_example_of_the_command_line() {
+    let settings = |config: &'static str| -> Vec<&'static str> {
+        config
+            .lines()
+            .filter(|line| {
+                let line = line.trim_start();
+                !line.is_empty() && !line.starts_with('#') && !line.starts_with("dictionary:")
+            })
+            .collect()
     };
-    let cases: [(&str, &[i64]); 6] = [
-        ("\"東京,大阪\"", &[1]),
-        // IPADIC makes one token of ) and 。, and one of % and 。.
-        ("\"（笑）。\"", &[]),
-        ("\",\"", &[]),
-        ("lindera", &[3]),
-        ("LINDERA", &[3]),
-        ("Lindera", &[3]),
-    ];
-    let wrong: Vec<(&str, Vec<i64>)> = cases
-        .into_iter()
-        .map(|(query, expected)| (query, expected, find(query)))
-        .filter(|(_, expected, found)| found != expected)
-        .map(|(query, _, found)| (query, found))
-        .collect();
-    assert!(wrong.is_empty(), "{wrong:?}");
+    let example = settings(include_str!("../../examples/cli/lindera.yml"));
+    assert_eq!(
+        example,
+        settings(include_str!("../../resources/lindera.yml"))
+    );
 }
 
 /// The dependency filter is in every build, through the default feature `dependency`, and reads its

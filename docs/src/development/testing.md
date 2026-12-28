@@ -19,11 +19,32 @@ It then links lindera-sqlite into the process of the tests, registers the tokeni
 
 | Test of `e2e/tests` | What it checks |
 | --- | --- |
-| `load_extension.rs` | The extension loads, and tables of it index and search, with the configurations of `make dictionary` |
+| `load_extension.rs` | The extension loads, and tables of it index and search, with the configurations of `make dictionary`; the queries of [the shared files](#the-files-shared-with-lindera-duckdb-and-lindera-tantivy) find their documents |
 | `missing_configuration.rs` | A table without a configuration fails with `error in tokenizer constructor` |
 | `in_process.rs` | `register_tokenizer`, with the feature `in-process` |
 | `in_process_auto_extension.rs` | `register_auto_extension`, with the feature `in-process` |
 | `dependency_pair_indexes.rs` | The statements, the query and the output of [Index the pairs](../guide/dependency_pairs.md#index-the-pairs), with the feature `dependency-pair-indexes` |
+
+## The files shared with lindera-duckdb and lindera-tantivy
+
+lindera-sqlite, [lindera-duckdb](https://github.com/lindera/lindera-duckdb) and [lindera-tantivy](https://github.com/lindera/lindera-tantivy) have the same configuration for IPADIC, and test it with the same texts, documents and queries. A result that differs between two of them comes from the engines, or is a bug.
+
+| File | Contents |
+| --- | --- |
+| `resources/lindera.yml` | The configuration |
+| `resources/shared/tokens.tsv` | Texts, and the tokens of each |
+| `resources/shared/documents.tsv` | Documents to search |
+| `resources/shared/queries.tsv` | Queries, and the documents that have all of the words of each |
+
+The unit test of `resources/lindera.yml` reads `tokens.tsv`, and `load_extension.rs` reads the documents and the queries. A search that is particular to FTS5, such as one with `query any`, has a test of its own there. `examples/cli/lindera.yml` has the same filters, with the dictionary in a directory: change them in both files, or a test of `load_extension.rs` fails.
+
+Change these files in the three repositories, so that they stay the same, byte for byte. This compares one with that of lindera-duckdb, and prints nothing when they are the same:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lindera/lindera-duckdb/main/resources/shared/tokens.tsv | cmp - resources/shared/tokens.tsv
+```
+
+`examples/documents.tsv` and `examples/queries.tsv` are other files, those of the examples of the dependency pairs.
 
 ## The outputs in the documentation
 
