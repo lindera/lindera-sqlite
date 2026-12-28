@@ -18,11 +18,15 @@ character_filters:
         リンデラ: Lindera
 
 token_filters:
+  # `japanese_number` converts a token only when all of its characters are numbers, so the numbers
+  # alone are joined before it, and a counter, 名詞,接尾,助数詞, stays a token of its own: 三十五本
+  # and 35本 both become 35 and 本, which FTS5 puts at positions one after the other, so that a
+  # phrase matches too. With the counter joined, neither would be converted; with the two filters
+  # the other way round, the characters would be converted one by one, and 三十五本 would be 3105本.
   - kind: "japanese_compound_word"
     args:
       tags:
         - "名詞,数"
-        - "名詞,接尾,助数詞"
       new_tag: "名詞,数"
   - kind: "japanese_number"
     args:

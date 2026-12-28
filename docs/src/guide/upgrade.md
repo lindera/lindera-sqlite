@@ -14,6 +14,8 @@ INSERT INTO docs(docs) VALUES('rebuild');
 
 Release 7.2.0 changed which tokens two configurations remove: `resources/lindera.yml`, for IPADIC, removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A phrase query no longer matches text indexed with the earlier configuration: rebuild such a table.
 
+The release after 7.4.3 changes the tokens of numbers of `resources/lindera.yml`: a number in kanji becomes Arabic numerals, and its counter a token of its own, so that 三十五本 and 35本 both give 35 and 本 ([Convert numbers](configuration.md#convert-numbers)). A query with a number misses the text indexed with the earlier configuration: rebuild such a table.
+
 ## Move from an archive with a dictionary
 
 The archives of the releases up to 7.4.2 have the dictionary inside the extension, and a `lindera.yml` that names it with `embedded://`. The extension of a later release embeds no dictionary. To move from one of those archives:
