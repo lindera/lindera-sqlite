@@ -7,10 +7,10 @@
 ```sh
 mkdir lindera-quickstart
 cd lindera-quickstart
-curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.4.3/lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-unzip lindera-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.5.0/lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+unzip lindera-ipadic-7.5.0.zip
 ```
 
 ディレクトリに、拡張 `liblindera_sqlite.so` と、辞書 IPADIC のディレクトリ `lindera-ipadic` ができます。

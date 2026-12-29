@@ -1,6 +1,6 @@
 # リリース
 
-lindera-sqlite の版は、ビルドに使う Lindera の版と同じです。lindera-sqlite 7.4.3 は Lindera 7.4.3 でビルドしています。Lindera のリリースの後にリリースします。
+lindera-sqlite の版は、ビルドに使う Lindera の版と同じです。lindera-sqlite 7.5.0 は Lindera 7.5.0 でビルドしています。Lindera のリリースの後にリリースします。
 
 ## 版の変更
 
@@ -29,7 +29,7 @@ git pull
 make tag
 ```
 
-`make tag` は、クレートの版を読み、`v7.4.3` のようなタグ `v<version>` を作って push します。タグでワークフロー `release.yml` が始まります。
+`make tag` は、クレートの版を読み、`v7.5.0` のようなタグ `v<version>` を作って push します。タグでワークフロー `release.yml` が始まります。
 
 | ジョブ | 働き |
 | --- | --- |
@@ -46,7 +46,7 @@ make tag
 | 公開先 | 必要なもの |
 | --- | --- |
 | crates.io | リポジトリの secret `CRATES_TOKEN` |
-| npm | token は不要。npm は、パッケージの trusted publisher としてジョブの ID トークンを受け取る。npmjs.com のパッケージの設定で、このリポジトリと `release.yml` を指定しておく（Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)） |
+| npm | Organization の secret `NODE_AUTH_TOKEN`。npm は、2 要素認証を省略する token での公開を、2027 年 1 月ごろに終える予定（Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)） |
 
 ## リリースの後
 

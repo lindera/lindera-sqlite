@@ -7,18 +7,18 @@ A table of `lindera_tokenizer` needs two things: a dictionary, and a Lindera con
 Download a dictionary from the [release of Lindera](https://github.com/lindera/lindera/releases) whose version matches the extension, and unpack it. For IPADIC:
 
 ```sh
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-unzip lindera-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+unzip lindera-ipadic-7.5.0.zip
 ```
 
 In PowerShell on Windows:
 
 ```powershell
-curl.exe -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-tar -xf lindera-ipadic-7.4.3.zip
+curl.exe -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+tar -xf lindera-ipadic-7.5.0.zip
 ```
 
-The archive unpacks into the directory `lindera-ipadic`. The release has these dictionaries, each in an archive `<name>-7.4.3.zip`:
+The archive unpacks into the directory `lindera-ipadic`. The release has these dictionaries, each in an archive `<name>-7.5.0.zip`:
 
 | Name | Language | Dictionary | Archive | Unpacked |
 | --- | --- | --- | --- | --- |

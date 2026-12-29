@@ -29,26 +29,26 @@ Each [release](https://github.com/lindera/lindera-sqlite/releases) has one archi
 
 | Platform | Archive | File |
 | --- | --- | --- |
-| Linux, x86_64 | `lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip` | `liblindera_sqlite.so` |
-| Linux, ARM64 | `lindera-sqlite-aarch64-unknown-linux-gnu-v7.4.3.zip` | `liblindera_sqlite.so` |
-| macOS, Intel | `lindera-sqlite-x86_64-apple-darwin-v7.4.3.zip` | `liblindera_sqlite.dylib` |
-| macOS, Apple silicon | `lindera-sqlite-aarch64-apple-darwin-v7.4.3.zip` | `liblindera_sqlite.dylib` |
-| Windows, x86_64 | `lindera-sqlite-x86_64-pc-windows-msvc-v7.4.3.zip` | `lindera_sqlite.dll` |
-| Windows, ARM64 | `lindera-sqlite-aarch64-pc-windows-msvc-v7.4.3.zip` | `lindera_sqlite.dll` |
-| SQLite WASM | `lindera-sqlite-wasm32-unknown-emscripten-v7.4.3.zip` | `lindera_sqlite.wasm` and `lindera_sqlite.js`, see [SQLite WASM](wasm.md) |
+| Linux, x86_64 | `lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip` | `liblindera_sqlite.so` |
+| Linux, ARM64 | `lindera-sqlite-aarch64-unknown-linux-gnu-v7.5.0.zip` | `liblindera_sqlite.so` |
+| macOS, Intel | `lindera-sqlite-x86_64-apple-darwin-v7.5.0.zip` | `liblindera_sqlite.dylib` |
+| macOS, Apple silicon | `lindera-sqlite-aarch64-apple-darwin-v7.5.0.zip` | `liblindera_sqlite.dylib` |
+| Windows, x86_64 | `lindera-sqlite-x86_64-pc-windows-msvc-v7.5.0.zip` | `lindera_sqlite.dll` |
+| Windows, ARM64 | `lindera-sqlite-aarch64-pc-windows-msvc-v7.5.0.zip` | `lindera_sqlite.dll` |
+| SQLite WASM | `lindera-sqlite-wasm32-unknown-emscripten-v7.5.0.zip` | `lindera_sqlite.wasm` and `lindera_sqlite.js`, see [SQLite WASM](wasm.md) |
 
 For Linux on x86_64:
 
 ```sh
-curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.4.3/lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.5.0/lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
 ```
 
 In PowerShell on Windows, call `curl.exe`, as `curl` is another command in Windows PowerShell, and unpack the archive with `tar`, as Windows has no `unzip`:
 
 ```powershell
-curl.exe -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.4.3/lindera-sqlite-x86_64-pc-windows-msvc-v7.4.3.zip
-tar -xf lindera-sqlite-x86_64-pc-windows-msvc-v7.4.3.zip
+curl.exe -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.5.0/lindera-sqlite-x86_64-pc-windows-msvc-v7.5.0.zip
+tar -xf lindera-sqlite-x86_64-pc-windows-msvc-v7.5.0.zip
 ```
 
 The archives of the releases up to 7.4.2 have a dictionary inside the extension. To move from one of them, see [Upgrade](upgrade.md).

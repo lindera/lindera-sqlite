@@ -14,9 +14,13 @@ INSERT INTO docs(docs) VALUES('rebuild');
 
 Release 7.2.0 changed which tokens two configurations remove: `resources/lindera.yml`, for IPADIC, removes opening brackets and conjunctive particles, such as て, で, が, ので and けれど, and `resources/lindera-unidic.yml` removes particles, punctuation and brackets, which it kept before. A phrase query no longer matches text indexed with the earlier configuration: rebuild such a table.
 
-The release after 7.4.3 changes the tokens of numbers of `resources/lindera.yml`: a number in kanji becomes Arabic numerals, and its counter a token of its own, so that 三十五本 and 35本 both give 35 and 本 ([Convert numbers](configuration.md#convert-numbers)). A query with a number misses the text indexed with the earlier configuration: rebuild such a table.
+Release 7.5.0 changed the tokens of numbers of `resources/lindera.yml`: a number in kanji becomes Arabic numerals, and its counter a token of its own, so that 三十五本 and 35本 both give 35 and 本 ([Convert numbers](configuration.md#convert-numbers)). A query with a number misses the text indexed with the earlier configuration: rebuild such a table.
 
 The same release lowers the case of the letters with `resources/lindera.yml`, and removes the symbols that the earlier configuration kept, such as `,` and `?` ([Ignore case and symbols](configuration.md#ignore-case-and-symbols)). In text indexed with the earlier configuration, a query no longer finds a word with an uppercase letter, nor a phrase over a symbol: rebuild such a table. One rebuild does for both changes.
+
+The dictionary `lindera-sudachidict` of 7.5.0 is made from a later release of SudachiDict, which adds and removes words: rebuild a table after a move to it. The other dictionaries of 7.5.0 have the same words as those of 7.4.3.
+
+Release 7.5.0 also corrected the marks of `highlight()` and `snippet()` in a text that the character filters make shorter. With `resources/lindera.yml` and the query 123, the marks in リンデラを使う１２３ were inside the character う, and are now around １２３. This needs no rebuild: FTS5 tokenizes the text again to place the marks.
 
 ## Move from an archive with a dictionary
 

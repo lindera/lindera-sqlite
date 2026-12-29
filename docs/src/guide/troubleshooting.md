@@ -121,6 +121,14 @@ Warning: LINDERA_CONFIG_PATH is deprecated and will be removed in v8.0.0; set LI
 
 A warning, not an error: the table works. Rename the variable to `LINDERA_CONFIG_FILE`.
 
+### It is ignored, and will be an error in v8.0.0
+
+```text
+Warning: unknown key `token_filter` in the tokenizer configuration, which takes `segmenter`, `character_filters` and `token_filters`; it is ignored, and will be an error in v8.0.0
+```
+
+A warning, not an error: the table works, but without the setting that the warning names. Here the configuration has `token_filter:` in place of `token_filters:`, so none of the filters under it runs. A value of the wrong type, such as `"true"` in place of `true`, has a warning of the same kind. Each warning is written once in a process, on its standard error. Correct the configuration, and [rebuild the index](upgrade.md#rebuild-an-index), as the setting can change the tokens. The documentation of Lindera lists the [mistakes in a configuration](https://lindera.github.io/lindera/lindera-analysis/configuration.html#mistakes-in-a-configuration).
+
 ## When a query finds nothing
 
 - **The word is part of a longer word**: 空港 does not find 関西国際空港, which IPADIC has as one word. Split the compound words with `mode: "decompose"`: see [Split compound words](configuration.md#split-compound-words). [See the tokens](fts5.md#see-the-tokens) shows how to read the tokens of a document

@@ -8,16 +8,16 @@ Lindera のリリースには、辞書と並んでモデルのアーカイブが
 
 | アーカイブ | 辞書 |
 | --- | --- |
-| `lindera-dependency-ipadic-7.4.3.zip` | IPADIC |
-| `lindera-dependency-unidic-7.4.3.zip` | UniDic |
-| `lindera-dependency-unidic-cwj-7.4.3.zip` | 書き言葉用の UniDic |
-| `lindera-dependency-unidic-csj-7.4.3.zip` | 話し言葉用の UniDic |
+| `lindera-dependency-ipadic-7.5.0.zip` | IPADIC |
+| `lindera-dependency-unidic-7.5.0.zip` | UniDic |
+| `lindera-dependency-unidic-cwj-7.5.0.zip` | 書き言葉用の UniDic |
+| `lindera-dependency-unidic-csj-7.5.0.zip` | 話し言葉用の UniDic |
 
 JUMAN の辞書のモデルは公開されていません。IPADIC の例を示します。
 
 ```sh
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-dependency-ipadic-7.4.3.zip
-unzip lindera-dependency-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-dependency-ipadic-7.5.0.zip
+unzip lindera-dependency-ipadic-7.5.0.zip
 ```
 
 展開すると `lindera-dependency-ipadic/dependency.model` ができます。

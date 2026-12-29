@@ -7,10 +7,10 @@ This page goes from an empty directory to a full-text search of Japanese text, o
 ```sh
 mkdir lindera-quickstart
 cd lindera-quickstart
-curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.4.3/lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-unzip lindera-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.5.0/lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+unzip lindera-ipadic-7.5.0.zip
 ```
 
 The directory now has the extension, `liblindera_sqlite.so`, and the dictionary IPADIC, in `lindera-ipadic`.

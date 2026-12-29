@@ -19,7 +19,7 @@
 
 | `e2e/tests` のテスト | 確かめること |
 | --- | --- |
-| `load_extension.rs` | `make dictionary` の設定で、拡張が読み込まれ、その表が索引に入れて検索できる。[共通のファイル](#lindera-duckdb-と-lindera-tantivy-との共通のファイル)のクエリで、期待どおりの文書が見つかる |
+| `load_extension.rs` | `make dictionary` の設定で、拡張が読み込まれ、その表が索引に入れて検索し、一致した単語に印を付けられる。[共通のファイル](#lindera-duckdb-と-lindera-tantivy-との共通のファイル)のクエリで、期待どおりの文書が見つかる |
 | `missing_configuration.rs` | 設定のない表が `error in tokenizer constructor` で失敗する |
 | `in_process.rs` | `register_tokenizer`。feature `in-process` を付ける |
 | `in_process_auto_extension.rs` | `register_auto_extension`。feature `in-process` を付ける |

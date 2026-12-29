@@ -1,6 +1,6 @@
 # Release
 
-lindera-sqlite has the version of the Lindera that it is built with: lindera-sqlite 7.4.3 is built with Lindera 7.4.3. A release follows a release of Lindera.
+lindera-sqlite has the version of the Lindera that it is built with: lindera-sqlite 7.5.0 is built with Lindera 7.5.0. A release follows a release of Lindera.
 
 ## Change the version
 
@@ -29,7 +29,7 @@ git pull
 make tag
 ```
 
-`make tag` reads the version of the crate, makes the tag `v<version>`, such as `v7.4.3`, and pushes it. The tag starts the workflow `release.yml`:
+`make tag` reads the version of the crate, makes the tag `v<version>`, such as `v7.5.0`, and pushes it. The tag starts the workflow `release.yml`:
 
 | Job | What it does |
 | --- | --- |
@@ -46,7 +46,7 @@ The jobs that publish run after both builds, so a failed test publishes nothing.
 | Where | What |
 | --- | --- |
 | crates.io | The secret `CRATES_TOKEN` of the repository |
-| npm | No token: npm takes the ID token of the job for the trusted publisher of the package, which the settings of the package on npmjs.com have to name, with this repository and `release.yml` (Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)) |
+| npm | The secret `NODE_AUTH_TOKEN` of the organization. npm plans to end publishing with a token that skips two-factor authentication, around January 2027 (Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)) |
 
 ## After the release
 

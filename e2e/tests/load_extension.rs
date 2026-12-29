@@ -59,6 +59,33 @@ fn it_indexes_and_finds_japanese_text() {
     assert_eq!(found, [1]);
 }
 
+/// `highlight()` puts its marks at the range of bytes that the tokenizer gives for a token, in the
+/// text before the character filters. １２３ comes after リンデラ, which the last of the three
+/// character filters replaces with the shorter Lindera: with Lindera 7.4.3, its marks were inside
+/// the character う, so that the result was not UTF-8.
+#[test]
+fn it_marks_the_matches_in_a_text_that_the_character_filters_shorten() {
+    let connection = open_with_extension();
+    connection
+        .execute_batch(
+            "CREATE VIRTUAL TABLE marks USING fts5(content, tokenize='lindera_tokenizer');
+             INSERT INTO marks(content) VALUES ('リンデラを使う１２３');",
+        )
+        .expect("FTS5 should index the text with the tokenizer");
+
+    let marked = ["lindera", "123"].map(|query| {
+        let marked: Vec<u8> = connection
+            .query_row(
+                "SELECT CAST(highlight(marks, 0, '[', ']') AS BLOB) FROM marks WHERE marks MATCH ?1",
+                [query],
+                |row| row.get(0),
+            )
+            .expect("MATCH should find the text");
+        String::from_utf8_lossy(&marked).into_owned()
+    });
+    assert_eq!(marked, ["[リンデラ]を使う１２３", "リンデラを使う[１２３]"]);
+}
+
 /// Creates the table `shared` of `lindera_tokenizer`, with the arguments `arguments` of `tokenize`
 /// after the name of the tokenizer, and adds the documents of `resources/shared/documents.tsv`,
 /// which lindera-duckdb and lindera-tantivy search too, with their numbers as the row IDs.

@@ -121,6 +121,14 @@ Warning: LINDERA_CONFIG_PATH is deprecated and will be removed in v8.0.0; set LI
 
 エラーではなく警告で、表は動きます。環境変数の名前を `LINDERA_CONFIG_FILE` に変えます。
 
+### It is ignored, and will be an error in v8.0.0
+
+```text
+Warning: unknown key `token_filter` in the tokenizer configuration, which takes `segmenter`, `character_filters` and `token_filters`; it is ignored, and will be an error in v8.0.0
+```
+
+エラーではなく警告で、表は動きますが、警告に出た設定は使われません。この例では、設定に `token_filters:` ではなく `token_filter:` と書いてあるので、その下のフィルターはどれも動きません。`true` を `"true"` と書いたときのように、値の型が違うときも、同じ形の警告が出ます。同じ警告は、1 つのプロセスで 1 回だけ、標準エラー出力に出ます。設定を直すとトークンが変わることがあるので、[索引を作り直します](upgrade.md#索引の作り直し)。警告の出る間違いの一覧は、Lindera のドキュメントの[設定の書き間違い](https://lindera.github.io/lindera/ja/lindera-analysis/configuration.html#設定の書き間違い)にあります。
+
 ## クエリが何も見つけないとき
 
 - **単語が長い単語の一部になっている**: IPADIC では「関西国際空港」が 1 つの単語なので、「空港」では見つかりません。`mode: "decompose"` で複合語を分けます。[複合語の分割](configuration.md#複合語の分割)を参照してください。文書のトークンの読み方は[トークンの確認](fts5.md#トークンの確認)にあります

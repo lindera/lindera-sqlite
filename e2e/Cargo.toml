@@ -18,7 +18,7 @@ rusqlite = { version = "0.44.0", features = ["bundled", "load_extension"] }
 lindera-sqlite = { path = "..", default-features = false, features = [
     "embed-ipadic",
 ], optional = true }
-lindera = { version = "7.4.3", optional = true }
+lindera = { version = "7.5.0", optional = true }
 
 # The documents and the queries of the examples, which the test dependency_pair_indexes searches
 # with the statements of the page docs/src/guide/dependency_pairs.md, and the function that reads

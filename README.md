@@ -25,10 +25,10 @@ The tokenizers of FTS5 split text on spaces and punctuation, or into runs of thr
 The extension needs SQLite 3.20.0 or later, with FTS5 and the loading of extensions, and a dictionary. On Linux on x86_64, download the extension, and IPADIC for Japanese:
 
 ```sh
-curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.4.3/lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-unzip lindera-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.5.0/lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+unzip lindera-ipadic-7.5.0.zip
 ```
 
 [Installation](https://lindera.github.io/lindera-sqlite/guide/installation.html) has the archives for the other platforms, and the SQLite to use on macOS. Name the dictionary in a file `lindera.yml`:
