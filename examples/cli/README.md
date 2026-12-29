@@ -13,8 +13,8 @@ From the root of the repository, download the dictionary into the directory of t
 
 ```sh
 cd examples/cli
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-unzip lindera-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+unzip lindera-ipadic-7.5.0.zip
 sqlite3 < search.sql
 ```
 

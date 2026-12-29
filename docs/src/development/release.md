@@ -1,6 +1,6 @@
 # Release
 
-lindera-sqlite has the version of the Lindera that it is built with: lindera-sqlite 7.4.3 is built with Lindera 7.4.3. A release follows a release of Lindera.
+lindera-sqlite has the version of the Lindera that it is built with: lindera-sqlite 7.5.0 is built with Lindera 7.5.0. A release follows a release of Lindera.
 
 ## Change the version
 
@@ -29,7 +29,7 @@ git pull
 make tag
 ```
 
-`make tag` reads the version of the crate, makes the tag `v<version>`, such as `v7.4.3`, and pushes it. The tag starts the workflow `release.yml`:
+`make tag` reads the version of the crate, makes the tag `v<version>`, such as `v7.5.0`, and pushes it. The tag starts the workflow `release.yml`:
 
 | Job | What it does |
 | --- | --- |

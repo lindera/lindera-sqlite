@@ -653,9 +653,9 @@ dependencies = [
 
 [[package]]
 name = "lindera"
-version = "7.4.3"
+version = "7.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0cf7b487723b38ca49338c54ef49bec2a9d55ed830cd3e45ca725b86d681ab82"
+checksum = "261cb1770c0f88492b876dc1b41592e7bea8efa6200fdda44a8763d1e33d73af"
 dependencies = [
  "lindera-analysis",
  "lindera-segmenter",
@@ -663,14 +663,13 @@ dependencies = [
 
 [[package]]
 name = "lindera-analysis"
-version = "7.4.3"
+version = "7.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3ac33e382b6b3b508b54c7a1bbb57a9c99e0d10957ab41c2038435aa5e0b34e"
+checksum = "ca659167f731a426325074d2a21601ce2ddfd1ed1c6400e49a3b085c270069e2"
 dependencies = [
  "anyhow",
  "daachorse",
  "kanaria",
- "lindera-crf",
  "lindera-segmenter",
  "log",
  "regex",
@@ -684,9 +683,9 @@ dependencies = [
 
 [[package]]
 name = "lindera-crf"
-version = "7.4.3"
+version = "7.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0abfcc291531f01374a83776dd461b262e17fbf2e2077e108f1e05d8f7211fba"
+checksum = "68363d6f587212fcb2f82181c8a43d98460f504b4f643b605d03a3756e456927"
 dependencies = [
  "hashbrown",
  "rkyv",
@@ -694,9 +693,9 @@ dependencies = [
 
 [[package]]
 name = "lindera-dictionary"
-version = "7.4.3"
+version = "7.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f24efb2e0d6d3f03c898665069ee79a0b5037f200617ff3b860d29819405c71"
+checksum = "142736576501bba89f408acbed8c2b9c9ab8fedd3f1892761d39cc1673b5b4dc"
 dependencies = [
  "anyhow",
  "byteorder",
@@ -728,20 +727,21 @@ dependencies = [
 
 [[package]]
 name = "lindera-ipadic"
-version = "7.4.3"
+version = "7.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba3f69ee0da11d04badfdb71f75d623a49396000da4847c05d07a9b066ddfc32"
+checksum = "58a758533f757d9465edb71a5346235d4d3148ac1c8d27f5287d029569439f76"
 dependencies = [
  "lindera-dictionary",
 ]
 
 [[package]]
 name = "lindera-segmenter"
-version = "7.4.3"
+version = "7.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "613867a3712e283c34fe4ff8d1d85aad94d8e6b94c70bc9dce1676032268b2a5"
+checksum = "8cda5e70d9cd2539edc82f73953b2011831b1470bb85525bd492274861b6be9c"
 dependencies = [
  "anyhow",
+ "lindera-crf",
  "lindera-dictionary",
  "lindera-ipadic",
  "log",
@@ -755,7 +755,7 @@ dependencies = [
 
 [[package]]
 name = "lindera-sqlite"
-version = "7.4.3"
+version = "7.5.0"
 dependencies = [
  "libc",
  "libsqlite3-sys",

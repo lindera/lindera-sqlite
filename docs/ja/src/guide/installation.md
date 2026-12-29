@@ -29,26 +29,26 @@ brew install sqlite
 
 | プラットフォーム | アーカイブ | ファイル |
 | --- | --- | --- |
-| Linux、x86_64 | `lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip` | `liblindera_sqlite.so` |
-| Linux、ARM64 | `lindera-sqlite-aarch64-unknown-linux-gnu-v7.4.3.zip` | `liblindera_sqlite.so` |
-| macOS、Intel | `lindera-sqlite-x86_64-apple-darwin-v7.4.3.zip` | `liblindera_sqlite.dylib` |
-| macOS、Apple シリコン | `lindera-sqlite-aarch64-apple-darwin-v7.4.3.zip` | `liblindera_sqlite.dylib` |
-| Windows、x86_64 | `lindera-sqlite-x86_64-pc-windows-msvc-v7.4.3.zip` | `lindera_sqlite.dll` |
-| Windows、ARM64 | `lindera-sqlite-aarch64-pc-windows-msvc-v7.4.3.zip` | `lindera_sqlite.dll` |
-| SQLite WASM | `lindera-sqlite-wasm32-unknown-emscripten-v7.4.3.zip` | `lindera_sqlite.wasm` と `lindera_sqlite.js`。[SQLite WASM](wasm.md) を参照 |
+| Linux、x86_64 | `lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip` | `liblindera_sqlite.so` |
+| Linux、ARM64 | `lindera-sqlite-aarch64-unknown-linux-gnu-v7.5.0.zip` | `liblindera_sqlite.so` |
+| macOS、Intel | `lindera-sqlite-x86_64-apple-darwin-v7.5.0.zip` | `liblindera_sqlite.dylib` |
+| macOS、Apple シリコン | `lindera-sqlite-aarch64-apple-darwin-v7.5.0.zip` | `liblindera_sqlite.dylib` |
+| Windows、x86_64 | `lindera-sqlite-x86_64-pc-windows-msvc-v7.5.0.zip` | `lindera_sqlite.dll` |
+| Windows、ARM64 | `lindera-sqlite-aarch64-pc-windows-msvc-v7.5.0.zip` | `lindera_sqlite.dll` |
+| SQLite WASM | `lindera-sqlite-wasm32-unknown-emscripten-v7.5.0.zip` | `lindera_sqlite.wasm` と `lindera_sqlite.js`。[SQLite WASM](wasm.md) を参照 |
 
 x86_64 の Linux では、次のようにします。
 
 ```sh
-curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.4.3/lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
-unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.5.0/lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
+unzip lindera-sqlite-x86_64-unknown-linux-gnu-v7.5.0.zip
 ```
 
 Windows の PowerShell では、`curl.exe` を呼び、`tar` でアーカイブを展開します。Windows PowerShell の `curl` は別のコマンドで、Windows には `unzip` がないためです。
 
 ```powershell
-curl.exe -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.4.3/lindera-sqlite-x86_64-pc-windows-msvc-v7.4.3.zip
-tar -xf lindera-sqlite-x86_64-pc-windows-msvc-v7.4.3.zip
+curl.exe -fsSL -O https://github.com/lindera/lindera-sqlite/releases/download/v7.5.0/lindera-sqlite-x86_64-pc-windows-msvc-v7.5.0.zip
+tar -xf lindera-sqlite-x86_64-pc-windows-msvc-v7.5.0.zip
 ```
 
 7.4.2 までのリリースのアーカイブは、拡張に辞書を組み込んでいます。それらから移る手順は[アップグレード](upgrade.md)にあります。

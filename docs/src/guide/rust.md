@@ -4,8 +4,8 @@ An application in Rust can link lindera-sqlite into its own binary, with the SQL
 
 ```toml
 [dependencies]
-lindera = "7.4"
-lindera-sqlite = { version = "7.4.3", default-features = false, features = ["embed-ipadic"] }
+lindera = "7.5"
+lindera-sqlite = { version = "7.5.0", default-features = false, features = ["embed-ipadic"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 ```
 

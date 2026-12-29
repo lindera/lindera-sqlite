@@ -19,7 +19,7 @@ It then links lindera-sqlite into the process of the tests, registers the tokeni
 
 | Test of `e2e/tests` | What it checks |
 | --- | --- |
-| `load_extension.rs` | The extension loads, and tables of it index and search, with the configurations of `make dictionary`; the queries of [the shared files](#the-files-shared-with-lindera-duckdb-and-lindera-tantivy) find their documents |
+| `load_extension.rs` | The extension loads, and tables of it index, search, and mark the matches, with the configurations of `make dictionary`; the queries of [the shared files](#the-files-shared-with-lindera-duckdb-and-lindera-tantivy) find their documents |
 | `missing_configuration.rs` | A table without a configuration fails with `error in tokenizer constructor` |
 | `in_process.rs` | `register_tokenizer`, with the feature `in-process` |
 | `in_process_auto_extension.rs` | `register_auto_extension`, with the feature `in-process` |

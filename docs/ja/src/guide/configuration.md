@@ -7,18 +7,18 @@
 拡張と同じ版の [Lindera のリリース](https://github.com/lindera/lindera/releases)から辞書をダウンロードして展開します。IPADIC の例を示します。
 
 ```sh
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-unzip lindera-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+unzip lindera-ipadic-7.5.0.zip
 ```
 
 Windows の PowerShell では、次のようにします。
 
 ```powershell
-curl.exe -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-ipadic-7.4.3.zip
-tar -xf lindera-ipadic-7.4.3.zip
+curl.exe -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-ipadic-7.5.0.zip
+tar -xf lindera-ipadic-7.5.0.zip
 ```
 
-展開すると、ディレクトリ `lindera-ipadic` ができます。リリースには次の辞書があり、ファイル名はどれも `<名前>-7.4.3.zip` です。
+展開すると、ディレクトリ `lindera-ipadic` ができます。リリースには次の辞書があり、ファイル名はどれも `<名前>-7.5.0.zip` です。
 
 | 名前 | 言語 | 辞書 | zip の大きさ | 展開後の大きさ |
 | --- | --- | --- | --- | --- |

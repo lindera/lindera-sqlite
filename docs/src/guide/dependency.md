@@ -8,16 +8,16 @@ The release of Lindera has the models as archives, next to the dictionaries:
 
 | Archive | For the dictionary |
 | --- | --- |
-| `lindera-dependency-ipadic-7.4.3.zip` | IPADIC |
-| `lindera-dependency-unidic-7.4.3.zip` | UniDic |
-| `lindera-dependency-unidic-cwj-7.4.3.zip` | UniDic for written Japanese |
-| `lindera-dependency-unidic-csj-7.4.3.zip` | UniDic for spoken Japanese |
+| `lindera-dependency-ipadic-7.5.0.zip` | IPADIC |
+| `lindera-dependency-unidic-7.5.0.zip` | UniDic |
+| `lindera-dependency-unidic-cwj-7.5.0.zip` | UniDic for written Japanese |
+| `lindera-dependency-unidic-csj-7.5.0.zip` | UniDic for spoken Japanese |
 
 None is published for the JUMAN dictionary. For IPADIC:
 
 ```sh
-curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.4.3/lindera-dependency-ipadic-7.4.3.zip
-unzip lindera-dependency-ipadic-7.4.3.zip
+curl -fsSL -O https://github.com/lindera/lindera/releases/download/v7.5.0/lindera-dependency-ipadic-7.5.0.zip
+unzip lindera-dependency-ipadic-7.5.0.zip
 ```
 
 The archive unpacks into `lindera-dependency-ipadic/dependency.model`.
