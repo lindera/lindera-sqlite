@@ -46,7 +46,7 @@ The jobs that publish run after both builds, so a failed test publishes nothing.
 | Where | What |
 | --- | --- |
 | crates.io | The secret `CRATES_TOKEN` of the repository |
-| npm | No token: npm takes the ID token of the job for the trusted publisher of the package, which the settings of the package on npmjs.com have to name, with this repository and `release.yml` (Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)) |
+| npm | The secret `NODE_AUTH_TOKEN` of the organization. npm plans to end publishing with a token that skips two-factor authentication, around January 2027 (Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)) |
 
 ## After the release
 

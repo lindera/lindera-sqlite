@@ -46,7 +46,7 @@ make tag
 | 公開先 | 必要なもの |
 | --- | --- |
 | crates.io | リポジトリの secret `CRATES_TOKEN` |
-| npm | token は不要。npm は、パッケージの trusted publisher としてジョブの ID トークンを受け取る。npmjs.com のパッケージの設定で、このリポジトリと `release.yml` を指定しておく（Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)） |
+| npm | Organization の secret `NODE_AUTH_TOKEN`。npm は、2 要素認証を省略する token での公開を、2027 年 1 月ごろに終える予定（Issue [#124](https://github.com/lindera/lindera-sqlite/issues/124)） |
 
 ## リリースの後
 
